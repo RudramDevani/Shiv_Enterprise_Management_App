@@ -16,7 +16,7 @@ sb = init_connection()
 
 #app confiq
 
-st.title("💼 Shiv Enterprise Business Management", text_alignment="center")
+st.title("💼 Shiv Enterprise Business Management")
 st.text("This application helps you to manage your business by providing you the services to manage items, parties, purchases, sales, expences, etc. This app aso gives you the overview or your business")
 st.divider()
 st.header("📊 Profit and Loss")
