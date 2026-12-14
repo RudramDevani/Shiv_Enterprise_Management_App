@@ -33,14 +33,13 @@ for sales in sales_list:
     if sales["return"] == False:
         total_receive += (sales["amount"] - sales["amt_received_paid"])
     elif sales["return"] == True:
-        total_pay += (sales["amount"] - sales["amount_received_paid"])
+        total_pay += (sales["amount"] - sales["amt_received_paid"])
 
 for purchases in purchase_list:
     if purchases["return"] == True:
         total_receive += (purchases["amount"] - purchases["amt_received_paid"])
     elif purchases["return"] == False:
-        total_pay += (purchases["amount"] - purchases["amount_received_paid"])    
+        total_pay += (purchases["amount"] - purchases["amt_received_paid"])    
 
 col1.metric("Receivable", total_receive)
 col2.metric("Payable", total_pay)
-
