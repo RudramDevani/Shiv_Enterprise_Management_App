@@ -23,7 +23,7 @@ st.subheader("📊 Profit and Loss")
 
 col1, col2 = st.columns(2)
 
-sales_list = sb.table('sales').select('amount, amt_received_paid').execute().data
+sales_list = sb.table('sales').select('amount, amt_received_paid, return').execute().data
 total_sale = 0
 total_received = 0
 for sale_data in sales_list:
