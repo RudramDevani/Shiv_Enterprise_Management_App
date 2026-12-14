@@ -21,17 +21,26 @@ st.text("This application helps you to manage your business by providing you the
 st.divider()
 st.subheader("📊 Profit and Loss")
 
-col1, col2 = st.columns(2)
+col1, col2, col3 = st.columns(3)
 
-sales_list = sb.table('sales').select('amount, amt_received_paid, return').execute().data
-total_sale = 0
-total_received = 0
-for sale_data in sales_list:
-    if sale_data["return"] == False:
-        total_sale += sale_data["amount"]
-        total_received += sale_data["amt_received_paid"]
-    elif sale_data["return"] == True:
-        total_sale -= sale_data["amount"]
-        total_received -= sale_data["amt_received_paid"]
+sales_list = sb.table('sales').select('*').execute().data
+purchase_list = sb.table('purchase').select('*').execute().data
 
-col1.metric("Profit", total_sale, delta=f"received {total_received}", delta_color="green", delta_arrow="up")
+total_receive = 0
+total_pay = 0
+
+for sales in sales_list:
+    if sales["return"] == False:
+        total_receive += (sales["amount"] - sales["amt_received_paid"])
+    elif sales["return"] == True:
+        total_pay += (sales["amount"] - sales["amount_received_paid"])
+
+for purchases in purchase_list:
+    if purchases["return"] == True:
+        total_receive += (purchases["amount"] - purchases["amt_received_paid"])
+    elif purchases["return"] == False:
+        total_pay += (purchases["amount"] - purchases["amount_received_paid"])    
+
+col1.metric("Receivable", total_receive)
+col2.metric("Payable", total_pay)
+
