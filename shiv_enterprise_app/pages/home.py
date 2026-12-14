@@ -8,9 +8,9 @@ import numpy as np
 
 @st.cache_resource
 def init_connection() -> Client:
-    url = st.secrets["SUPABASE_URL"]
-    keys = st.secrets["SUPABASE_KEY"]
-    return create_client(url, keys)
+    url = st.secrets["SUPABASE_URL"].strip().rstrip("/")
+    key = st.secrets["SUPABASE_KEY"].strip()
+    return create_client(url, key)
 
 sb = init_connection()
 
