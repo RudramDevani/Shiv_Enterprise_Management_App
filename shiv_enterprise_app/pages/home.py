@@ -21,7 +21,7 @@ st.text("This application helps you to manage your business by providing you the
 st.divider()
 st.subheader("📊 Profit and Loss")
 
-col1, col2, col3 = st.columns(3)
+col1, col2 = st.columns(2)
 
 sales_list = sb.table('sales').select('*').execute().data
 purchase_list = sb.table('purchase').select('*').execute().data
@@ -41,6 +41,6 @@ for purchases in purchase_list:
     elif purchases["return"] == False:
         total_pay += (purchases["amount"] - purchases["amt_received_paid"])    
 
+
 col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color='green', delta_arrow="down", help="Amount not received, customers/parties owe the amount to you")
 col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', delta_arrow='up', help="Amount not payed, you owe the amount to customers/parties ")
-
