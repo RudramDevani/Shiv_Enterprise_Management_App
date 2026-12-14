@@ -34,7 +34,4 @@ for sale_data in sales_list:
         total_sale -= sale_data["amount"]
         total_received -= sale_data["amt_received_paid"]
 
-with col1:
-    st.text("Profit")
-    st.write(total_sale)
-    st.write(total_received)
+col1.metric("Profit", total_sale, delta=f"received {total_received}", delta_color="green", delta_arrow="up")
