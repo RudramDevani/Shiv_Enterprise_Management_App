@@ -1,4 +1,7 @@
 import streamlit as st
+#page config
+
+st.set_page_config(page_title="Shiv Enterprise", page_icon="💼", layout='wide', initial_sidebar_state='expanded')
 
 pg = st.navigation([
     st.Page('pages/home.py', title='Home'),
