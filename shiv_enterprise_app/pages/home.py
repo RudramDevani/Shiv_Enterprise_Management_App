@@ -41,5 +41,5 @@ for purchases in purchase_list:
     elif purchases["return"] == False:
         total_pay += (purchases["amount"] - purchases["amt_received_paid"])    
 
-col1.metric("Receivable", total_receive)
-col2.metric("Payable", total_pay)
+col1.metric("Receivable", total_receive, delta="Remaining", delta_color='green', delta_arrow="down", help="Amount not received, customers/parties owe the amount to you")
+col2.metric("Payable", total_pay, delta="Remaining", delta_color='red', delta_arrow='up', help="Amount not payed, you owe the amount to customers/parties ")
