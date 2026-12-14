@@ -24,4 +24,4 @@ st.subheader("📊 Profit and Loss")
 col1, col2 = st.columns(2)
 
 rows = sb.table('sales').select('*').execute()
-st.write(rows[data])
+st.write(rows)
