@@ -4,6 +4,9 @@ from supabase import create_client, Client
 import matplotlib.pyplot as plt
 import numpy as np
 
+#graph config
+fig, ax = plt.subplots()
+
 #database config
 
 @st.cache_resource
@@ -14,7 +17,7 @@ def init_connection() -> Client:
 
 sb = init_connection()
 
-#app confiq
+#app config
 
 st.header("💼 Shiv Enterprise Business Management", text_alignment="center")
 st.text("This application helps you to manage your business by providing you the services to manage items, parties, purchases, sales, expences, etc. This app aso gives you the overview or your business")
@@ -44,3 +47,17 @@ for purchases in purchase_list:
 
 col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color='green', delta_arrow="down", help="Amount not received, customers/parties owe the amount to you")
 col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', delta_arrow='up', help="Amount not payed, you owe the amount to customers/parties ")
+
+xvalues = []
+yvalues = []
+
+for ysale in sales_list:
+    yvalues.append(ysale["amount"])
+    xvalues.append(ysale["created_at"])
+
+for ypurchase in purchase_list:
+    yvalues.append(0 - ypurchase["amount"])
+    xvalues.append(ypurchase['created_at'])
+
+ax.plot(xvalues, yvalues)
+st.pyplot(fig)
