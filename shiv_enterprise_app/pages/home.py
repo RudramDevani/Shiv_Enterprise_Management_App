@@ -23,5 +23,18 @@ st.subheader("📊 Profit and Loss")
 
 col1, col2 = st.columns(2)
 
-rows = sb.table('sales').select('*').execute().data
-st.write(rows)
+sales_list = sb.table('sales').select('amount, amt_received_paid').execute().data
+total_sale = 0
+total_received = 0
+for sale_data in sales_list:
+    if sale_data["return"] == False:
+        total_sale += sale_data["amount"]
+        total_received += sale_data["amt_received_paid"]
+    elif sale_data["return"] == True:
+        total_sale -= sale_data["amount"]
+        total_received -= sale_data["amt_received_paid"]
+
+with col1:
+    st.text("Profit")
+    st.write(total_sale)
+    st.write(total_received)
