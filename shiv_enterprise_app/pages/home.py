@@ -1,8 +1,6 @@
 import streamlit as st
 import pandas as pd
 from supabase import create_client, Client
-import matplotlib.pyplot as plt
-import numpy as np
 import datetime as dt
 
 #database config
@@ -81,13 +79,14 @@ sales_y = list(sales_by_day.values())
 returns_y = list(returns_by_day.values())
 net_y = [s - r for s, r in zip(sales_y, returns_y)]
 
-fig, ax = plt.subplots()
-ax.plot(xvalues, sales_y, marker="o", color="green", label="Sales")
-ax.plot(xvalues, returns_y, marker="o", color="red", label="Returns")
-ax.plot(xvalues, net_y, marker="o", color="blue", linestyle="--", label="Net (Sales - Returns)")
-ax.set_xlabel("Date")
-ax.set_ylabel("Amount (₹)")
-ax.legend()
-fig.autofmt_xdate()
-st.pyplot(fig)
-plt.close(fig)
+chart_df = pd.DataFrame(
+    {"Sales": sales_y, "Returns": returns_y, "Net": net_y},
+    index=pd.to_datetime(xvalues),
+)
+
+st.line_chart(
+    chart_df,
+    color=["#2e7d32", "#d32f2f", "#1976d2"],   # green, red, blue
+    x_label="Date",
+    y_label="Amount (₹)",
+)
