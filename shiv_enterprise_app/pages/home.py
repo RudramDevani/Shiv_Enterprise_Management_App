@@ -26,24 +26,19 @@ st.subheader("📊 Profit and Loss")
 
 col1, col2 = st.columns(2)
 
-try:
-    sales_list = sb.table('sales').select('*').execute()
-    purchase_list = sb.table('purchase').select('*').execute()
-
-except Exception as e:
-    st.error(f"Supabase Database Error: {e}")
-    st.stop()
+sales_list = sb.table('sales').select('*').execute().data
+purchase_list = sb.table('purchase').select('*').execute().data
 
 total_receive = 0
 total_pay = 0
 
-for sales in sales_list.data:
+for sales in sales_list:
     if sales["return"] == False:
         total_receive += (sales["amount"] - sales["amt_received_paid"])
     elif sales["return"] == True:
         total_pay += (sales["amount"] - sales["amt_received_paid"])
 
-for purchases in purchase_list.data:
+for purchases in purchase_list:
     if purchases["return"] == True:
         total_receive += (purchases["amount"] - purchases["amt_received_paid"])
     elif purchases["return"] == False:
@@ -53,16 +48,3 @@ for purchases in purchase_list.data:
 col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color='green', delta_arrow="down", help="Amount not received, customers/parties owe the amount to you")
 col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', delta_arrow='up', help="Amount not payed, you owe the amount to customers/parties ")
 
-xvalues = []
-yvalues = []
-
-for ysale in sales_list.data:
-    yvalues.append(ysale["amount"])
-    xvalues.append(ysale["created_at"])
-
-for ypurchase in purchase_list.data:
-    yvalues.append(0 - ypurchase["amount"])
-    xvalues.append(ypurchase['created_at'])
-
-ax.plot(xvalues, yvalues)
-st.pyplot(fig)
