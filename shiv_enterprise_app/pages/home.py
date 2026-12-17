@@ -3,6 +3,8 @@ import pandas as pd
 from supabase import create_client, Client
 import datetime as dt
 
+PURCHASE_TABLE = "purchase"   # change to "purchases" if that is the exact name in Supabase
+
 #database config
 
 @st.cache_resource
@@ -23,7 +25,7 @@ st.subheader("📊 Profit and Loss")
 col1, col2 = st.columns(2)
 
 sales_list = sb.table('sales').select('*').execute().data
-purchase_list = sb.table('purchase').select('*').execute().data
+purchase_list = sb.table(PURCHASE_TABLE).select('*').execute().data
 
 total_receive = 0
 total_pay = 0
@@ -45,10 +47,10 @@ col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color
 col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', delta_arrow='up', help="Amount not payed, you owe the amount to customers/parties ")
 
 # ---------- graph ----------
-# default range = first sale date to last sale date (or today if there are no sales)
-sale_dates = [dt.date.fromisoformat(s['created_at'][:10]) for s in sales_list]
-default_start = min(sale_dates) if sale_dates else dt.date.today()
-default_end = max(sale_dates) if sale_dates else dt.date.today()
+# default range = first record date to last record date (or today if there is no data)
+all_dates = [dt.date.fromisoformat(r['created_at'][:10]) for r in sales_list + purchase_list]
+default_start = min(all_dates) if all_dates else dt.date.today()
+default_end = max(all_dates) if all_dates else dt.date.today()
 
 datecol1, datecol2 = st.columns(2)
 with datecol1:
@@ -57,37 +59,54 @@ with datecol1:
 with datecol2:
     eddate = st.date_input("Ending Date", value=default_end)
 
+if stdate > eddate:
+    st.error("Starting date must be on or before the ending date.")
+    st.stop()
+
 # one entry per day in range, plus one padding day on each side
 step = dt.timedelta(days=1)
-sales_by_day = {}
-returns_by_day = {}
+days = []
 day = stdate - step
 while day <= eddate + step:
-    sales_by_day[day] = 0
-    returns_by_day[day] = 0
+    days.append(day)
     day += step
 
-for sale in sales_list:
-    sale_date = dt.date.fromisoformat(sale['created_at'][:10])   # string -> date
-    if stdate <= sale_date <= eddate:
-        if sale['return'] == False:
-            sales_by_day[sale_date] += sale['amount']      # normal sale
-        else:
-            returns_by_day[sale_date] += sale['amount']    # returned sale, you pay this back
+def split_by_day(rows):
+    """Returns two dicts {date: total}: normal rows (return False) and returned rows (return True)."""
+    normal = {d: 0 for d in days}
+    returned = {d: 0 for d in days}
+    for r in rows:
+        d = dt.date.fromisoformat(r['created_at'][:10])
+        if stdate <= d <= eddate:
+            if r['return']:
+                returned[d] += r['amount']
+            else:
+                normal[d] += r['amount']
+    return normal, returned
 
-xvalues = list(sales_by_day.keys())
-sales_y = list(sales_by_day.values())
-returns_y = list(returns_by_day.values())
-net_y = [s - r for s, r in zip(sales_y, returns_y)]
+sales_by_day, sales_ret_by_day = split_by_day(sales_list)
+purch_by_day, purch_ret_by_day = split_by_day(purchase_list)
 
 chart_df = pd.DataFrame(
-    {"Sales": sales_y, "Returns": returns_y, "Net": net_y},
-    index=pd.to_datetime(xvalues),
+    {
+        "Sales": [sales_by_day[d] for d in days],
+        "Sales Returns": [sales_ret_by_day[d] for d in days],
+        "Purchases": [purch_by_day[d] for d in days],
+        "Purchase Returns": [purch_ret_by_day[d] for d in days],
+    },
+    index=pd.to_datetime(days),
+)
+
+# Sales - sales returns - purchases + purchase returns (money in minus money out)
+chart_df["Net"] = (
+    chart_df["Sales"] - chart_df["Sales Returns"]
+    - chart_df["Purchases"] + chart_df["Purchase Returns"]
 )
 
 st.line_chart(
     chart_df,
-    color=["#2e7d32", "#d32f2f", "#1976d2"],   # green, red, blue
+    color=["#2e7d32", "#d32f2f", "#f57c00", "#7b1fa2", "#1976d2"],
+    # green, red, orange, purple, blue
     x_label="Date",
     y_label="Amount (₹)",
 )
