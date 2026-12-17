@@ -83,7 +83,7 @@ with col2:
     if st.button("Remove Party"):
         del_party()
 
-partydata = sb.table(PARTY_TABLE).select("id, party_name, phone_number, email, gst_number, gst_type, address, state, balance, pay_receive").execute().data
+partydata = sb.table(PARTY_TABLE).select("party_name, phone_number, email, gst_number, gst_type, address, state, balance, pay_receive").execute().data
 
 if partydata:
     st.dataframe(pd.DataFrame(partydata), hide_index=True)
