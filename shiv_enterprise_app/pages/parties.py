@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from supabase import Client, create_client
+from postgrest.exceptions import APIError
 
 #database config
 
@@ -12,33 +13,53 @@ def init_connection() -> Client:
 
 sb = init_connection()
 
+PARTY_TABLE = "parties"   # change to the exact table name in Supabase
+
+# dialog (defined at the top level)
+
+@st.dialog("Add Party")
+def add_party():
+    partyname = st.text_input("Enter Party Name*")
+
+    datatab1, datatab2 = st.tabs(["Party Info", "GST Info"])
+
+    with datatab1:
+        phoneno = st.text_input("Enter Contact Number")
+        email = st.text_input("Enter the E-Mail ID")
+        add = st.text_area("Enter the address")
+        state = st.text_input("Enter the state")
+
+    with datatab2:
+        gstno = st.text_input("Enter the GST Number")
+        gsttype = st.selectbox(
+            "GST Type",
+            ["Unregistered/Consumer", "Registered Business - Regular", "Registered Business - Composition"],
+            index=0,
+        )
+
+    if st.button("Save Party", key="save_party"):
+        if not partyname.strip():
+            st.error("Party name is required.")
+            return
+        try:
+            sb.table(PARTY_TABLE).insert({
+                "party_name": partyname.strip(),
+                "phone_number": phoneno.strip(),
+                "email": email.strip(),
+                "address": add.strip(),
+                "state": state.strip(),
+                "gst_number": gstno.strip(),
+                "gst_type": gsttype,
+            }).execute()
+        except APIError as e:
+            st.error(f"Could not save the party (error code {e.code}). Check the table and column names.")
+            return
+        st.rerun()   # closes the dialog and refreshes the page
+
 # app setup
 
 col1, col2 = st.columns(2)
 
 with col1:
-    with st.button("Add Party"):
-        @st.dialog('Add Party')
-        def additems():
-            partyname = st.text_input("Enter Party Name*")
-
-            datatab1, datatab2 = st.tabs(['Party Info', 'GST Info'])
-
-            with datatab1:
-                phoneno = st.number_input("Enter Contact Number")
-                email = st.text_input("Enter the E-Mail ID")
-                add = st.text_area("Enter the address")
-                state = st.text_input("Enter the state")
-
-            with datatab2:
-                gstno = st.text_input("Enter the GST Number")
-                gsttype = st.selectbox("GST Type", ['Unregistered/Consumer', 'Registered Business - Regulared', 'Registered Business - Composition'], index=0)
-
-            if st.button("Add Party"):
-                st.rerun()
-            
-
-
-            with datatab2:
-                gstno = st.text_input("Enter the GST Number")
-                gsttype = st.selectbox("GST Type", ['Unregistered/Consumer', 'Registered Business - Regulared', 'Registered Business - Composition'], index=0)
+    if st.button("Add Party", key="open_add_party"):
+        add_party()
