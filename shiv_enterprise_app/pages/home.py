@@ -40,12 +40,13 @@ for purchases in purchase_list:
     if purchases["return"] == True:
         total_receive += (purchases["amount"] - purchases["amt_received_paid"])
     elif purchases["return"] == False:
-        total_pay += (purchases["amount"] - purchases["amt_received_paid"])    
+        total_pay += (purchases["amount"] - purchases["amt_received_paid"])
 
 
 col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color='green', delta_arrow="down", help="Amount not received, customers/parties owe the amount to you")
 col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', delta_arrow='up', help="Amount not payed, you owe the amount to customers/parties ")
 
+# ---------- graph ----------
 datecol1, datecol2 = st.columns(2)
 with datecol1:
     stdate = st.date_input("Starting Date")
@@ -57,27 +58,36 @@ if stdate > eddate:
     st.error("Starting date must be on or before the ending date.")
     st.stop()
 
-# one zero entry for every day in range, plus one padding day on each side
+# one entry per day in range, plus one padding day on each side
 step = dt.timedelta(days=1)
-datedict = {}
+sales_by_day = {}
+returns_by_day = {}
 day = stdate - step
 while day <= eddate + step:
-    datedict[day] = 0
+    sales_by_day[day] = 0
+    returns_by_day[day] = 0
     day += step
 
 for sale in sales_list:
-    if sale['return'] == False:
-        sale_date = dt.date.fromisoformat(sale['created_at'][:10])   # string -> date
-        if stdate <= sale_date <= eddate:
-            datedict[sale_date] += sale['amount']                    # add, don't overwrite
+    sale_date = dt.date.fromisoformat(sale['created_at'][:10])   # string -> date
+    if stdate <= sale_date <= eddate:
+        if sale['return'] == False:
+            sales_by_day[sale_date] += sale['amount']      # normal sale
+        else:
+            returns_by_day[sale_date] += sale['amount']    # returned sale, you pay this back
 
-xvalues = list(datedict.keys())
-yvalues = list(datedict.values())
+xvalues = list(sales_by_day.keys())
+sales_y = list(sales_by_day.values())
+returns_y = list(returns_by_day.values())
+net_y = [s - r for s, r in zip(sales_y, returns_y)]
 
 fig, ax = plt.subplots()
-ax.plot(xvalues, yvalues, marker="o")
+ax.plot(xvalues, sales_y, marker="o", color="green", label="Sales")
+ax.plot(xvalues, returns_y, marker="o", color="red", label="Returns")
+ax.plot(xvalues, net_y, marker="o", color="blue", linestyle="--", label="Net (Sales - Returns)")
 ax.set_xlabel("Date")
-ax.set_ylabel("Sales (₹)")
+ax.set_ylabel("Amount (₹)")
+ax.legend()
 fig.autofmt_xdate()
 st.pyplot(fig)
 plt.close(fig)
