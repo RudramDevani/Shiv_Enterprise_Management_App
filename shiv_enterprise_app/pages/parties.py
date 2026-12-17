@@ -69,6 +69,7 @@ def del_party():
 
     if st.button("Delete Party"):
         sb.table(PARTY_TABLE).delete().eq('party_name', pname).execute()
+    st.rerun
 
 # app setup
 
@@ -77,6 +78,11 @@ col1, col2 = st.columns(2)
 with col1:
     if st.button("Add Party", key="open_add_party"):
         add_party()
+
+with col2:
+    if st.button("Delete Party"):
+        del_party()
+        
 
 with col2:
     if st.button("Delete Party"):
