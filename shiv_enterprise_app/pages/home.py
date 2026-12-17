@@ -5,9 +5,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import datetime as dt
 
-#graph config
-fig, ax = plt.subplots()
-
 #database config
 
 @st.cache_resource
@@ -56,22 +53,31 @@ with datecol1:
 with datecol2:
     eddate = st.date_input("Ending Date")
 
+if stdate > eddate:
+    st.error("Starting date must be on or before the ending date.")
+    st.stop()
 
+# one zero entry for every day in range, plus one padding day on each side
 step = dt.timedelta(days=1)
-inidate1 = stdate - step
-inidate2 = inidate1 - step
+datedict = {}
+day = stdate - step
+while day <= eddate + step:
+    datedict[day] = 0
+    day += step
 
-fndate1 = eddate + step
-fndate2 = fndate1 + step
-
-datedict = {inidate2: 0, inidate1: 0}
-for datelist1 in sales_list:
-    if datelist1['return'] == False:
-        if datelist1['created_at'] >= stdate and datelist1['created_at'] <= eddate:
-            datedict[datelist1['created_at']] = datelist1['amount']
+for sale in sales_list:
+    if sale['return'] == False:
+        sale_date = dt.date.fromisoformat(sale['created_at'][:10])   # string -> date
+        if stdate <= sale_date <= eddate:
+            datedict[sale_date] += sale['amount']                    # add, don't overwrite
 
 xvalues = list(datedict.keys())
 yvalues = list(datedict.values())
 
-ax.plot(xvalues, yvalues)
+fig, ax = plt.subplots()
+ax.plot(xvalues, yvalues, marker="o")
+ax.set_xlabel("Date")
+ax.set_ylabel("Sales (₹)")
+fig.autofmt_xdate()
 st.pyplot(fig)
+plt.close(fig)
