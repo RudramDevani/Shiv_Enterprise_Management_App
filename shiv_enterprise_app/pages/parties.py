@@ -17,6 +17,12 @@ PARTY_TABLE = "parties"   # change to the exact table name in Supabase
 
 # dialog (defined at the top level)
 
+party_list = sb.table(PARTY_TABLE).select('*').execute().data
+
+partynames = []
+for parties in party_list:
+    partynames.append(parties['party_name'])
+
 @st.dialog("Add Party")
 def add_party():
     partyname = st.text_input("Enter Party Name*")
@@ -55,6 +61,14 @@ def add_party():
             st.error(f"Could not save the party (error code {e.code}). Check the table and column names.")
             return
         st.rerun()   # closes the dialog and refreshes the page
+
+
+@st.dialog("Delete Party")
+def del_party():
+    pname = st.selectbox("Enter Party Name*", partynames)
+
+    if st.button("Delete Party"):
+        sb.table(PARTY_TABLE).delete().eq('party_name', pname).execute()
 
 # app setup
 
