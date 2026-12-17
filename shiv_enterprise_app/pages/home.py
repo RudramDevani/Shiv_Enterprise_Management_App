@@ -110,3 +110,14 @@ st.line_chart(
     x_label="Date",
     y_label="Amount (₹)",
 )
+
+#part 2
+
+st.subheader("Previous Transactions")
+st.text('sales')
+newsalelist = sales_list.reverse()
+newsalelist5 = []
+for i in range (0 , 5):
+    newsalelist5.append(newsalelist[i])
+
+st.dataframe(pd.DataFrame(newsalelist5))
