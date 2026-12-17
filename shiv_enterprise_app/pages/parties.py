@@ -17,7 +17,8 @@ sb = init_connection()
 col1, col2 = st.columns(2)
 
 with col1:
-    with st.button("Add Item"):
+    with st.button("Add Party"):
+        @st.dialog('Add Party')
         def additems():
             partyname = st.text_input("Enter Party Name*")
 
@@ -28,6 +29,15 @@ with col1:
                 email = st.text_input("Enter the E-Mail ID")
                 add = st.text_area("Enter the address")
                 state = st.text_input("Enter the state")
+
+            with datatab2:
+                gstno = st.text_input("Enter the GST Number")
+                gsttype = st.selectbox("GST Type", ['Unregistered/Consumer', 'Registered Business - Regulared', 'Registered Business - Composition'], index=0)
+
+            if st.button("Add Party"):
+                st.rerun()
+            
+
 
             with datatab2:
                 gstno = st.text_input("Enter the GST Number")
