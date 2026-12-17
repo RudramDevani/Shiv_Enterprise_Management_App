@@ -69,7 +69,7 @@ def del_party():
 
     if st.button("Delete Party"):
         sb.table(PARTY_TABLE).delete().eq('party_name', pname).execute()
-        st.rerun()
+    st.rerun()
 
 # app setup
 
@@ -82,4 +82,7 @@ with col1:
 with col2:
     if st.button("Remove Party"):
         del_party()
-        
+
+partydata = sb.table(PARTY_TABLE).select("id, party_name, phone_number, email, gst_number, gst_type, address, state, balance, pay_receive").execute().data
+
+st.dataframe(pd.DataFrame(partydata))
