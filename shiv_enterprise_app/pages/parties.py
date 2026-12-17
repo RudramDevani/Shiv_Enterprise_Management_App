@@ -80,7 +80,7 @@ with col1:
         add_party()
 
 with col2:
-    if st.button("Delete Party"):
+    if st.button("Remove Party"):
         del_party()
         
 
