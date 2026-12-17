@@ -86,6 +86,6 @@ with col2:
 partydata = sb.table(PARTY_TABLE).select("id, party_name, phone_number, email, gst_number, gst_type, address, state, balance, pay_receive").execute().data
 
 if partydata:
-    st.dataframe(pd.DataFrame(partydata))
+    st.dataframe(pd.DataFrame(partydata), hide_index=True)
 else:
-    st.info('No Parties Listed') 
+    st.info('No Parties Listed')    
