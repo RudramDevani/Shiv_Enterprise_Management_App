@@ -45,16 +45,17 @@ col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color
 col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', delta_arrow='up', help="Amount not payed, you owe the amount to customers/parties ")
 
 # ---------- graph ----------
+# default range = first sale date to last sale date (or today if there are no sales)
+sale_dates = [dt.date.fromisoformat(s['created_at'][:10]) for s in sales_list]
+default_start = min(sale_dates) if sale_dates else dt.date.today()
+default_end = max(sale_dates) if sale_dates else dt.date.today()
+
 datecol1, datecol2 = st.columns(2)
 with datecol1:
-    stdate = st.date_input("Starting Date")
+    stdate = st.date_input("Starting Date", value=default_start)
 
 with datecol2:
-    eddate = st.date_input("Ending Date")
-
-if stdate > eddate:
-    st.error("Starting date must be on or before the ending date.")
-    st.stop()
+    eddate = st.date_input("Ending Date", value=default_end)
 
 # one entry per day in range, plus one padding day on each side
 step = dt.timedelta(days=1)
