@@ -26,19 +26,19 @@ st.subheader("📊 Profit and Loss")
 
 col1, col2 = st.columns(2)
 
-sales_list = sb.table('sales').select('*').execute().data
-purchase_list = sb.table('purchase').select('*').execute().data
+sales_list = sb.table('sales').select('*').execute()
+purchase_list = sb.table('purchase').select('*').execute()
 
 total_receive = 0
 total_pay = 0
 
-for sales in sales_list:
+for sales in sales_list.data:
     if sales["return"] == False:
         total_receive += (sales["amount"] - sales["amt_received_paid"])
     elif sales["return"] == True:
         total_pay += (sales["amount"] - sales["amt_received_paid"])
 
-for purchases in purchase_list:
+for purchases in purchase_list.data:
     if purchases["return"] == True:
         total_receive += (purchases["amount"] - purchases["amt_received_paid"])
     elif purchases["return"] == False:
@@ -51,11 +51,11 @@ col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', del
 xvalues = []
 yvalues = []
 
-for ysale in sales_list:
+for ysale in sales_list.data:
     yvalues.append(ysale["amount"])
     xvalues.append(ysale["created_at"])
 
-for ypurchase in purchase_list:
+for ypurchase in purchase_list.data:
     yvalues.append(0 - ypurchase["amount"])
     xvalues.append(ypurchase['created_at'])
 
