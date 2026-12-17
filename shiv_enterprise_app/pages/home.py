@@ -114,10 +114,21 @@ st.line_chart(
 #part 2
 
 st.subheader("Previous Transactions")
-st.text('sales')
-newsalelist = sales_list.reverse()
-newsalelist5 = []
-for i in range (0 , 5):
-    newsalelist5.append(newsalelist[i])
 
-st.dataframe(pd.DataFrame(newsalelist5))
+def latest(rows, n=5):
+    """Newest n rows first (sorted by date, then id). Works even with fewer than n rows."""
+    return sorted(rows, key=lambda r: (r['created_at'], r['id']), reverse=True)[:n]
+
+st.text('Sales')
+latest_sales = latest(sales_list)
+if latest_sales:
+    st.dataframe(pd.DataFrame(latest_sales), hide_index=True)
+else:
+    st.info("No sales yet.")
+
+st.text('Purchases')
+latest_purchases = latest(purchase_list)
+if latest_purchases:
+    st.dataframe(pd.DataFrame(latest_purchases), hide_index=True)
+else:
+    st.info("No purchases yet.")
