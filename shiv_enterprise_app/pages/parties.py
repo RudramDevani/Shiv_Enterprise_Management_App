@@ -83,7 +83,3 @@ with col2:
     if st.button("Remove Party"):
         del_party()
         
-
-with col2:
-    if st.button("Delete Party"):
-        del_party()
