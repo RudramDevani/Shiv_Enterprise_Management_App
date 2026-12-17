@@ -26,8 +26,13 @@ st.subheader("📊 Profit and Loss")
 
 col1, col2 = st.columns(2)
 
-sales_list = sb.table('sales').select('*').execute()
-purchase_list = sb.table('purchase').select('*').execute()
+try:
+    sales_list = sb.table('sales').select('*').execute()
+    purchase_list = sb.table('purchase').select('*').execute()
+
+except Exception as e:
+    st.error(f"Supabase Database Error: {e}")
+    st.stop()
 
 total_receive = 0
 total_pay = 0
