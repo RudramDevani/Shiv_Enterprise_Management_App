@@ -113,7 +113,7 @@ with purchase_tab:
                 'amt_paid_received': amt
             }).execute()
             if balance >0:
-                sb.table(PARTY_TABLE).update({'balance': balance, 'pay_receive': 'pay'}).execute()
+                sb.table(PARTY_TABLE).update({'balance': balance, 'pay_receive': 'pay'}).eq('party_name', party_name).execute()
             else:
                 sb.table(PARTY_TABLE).update({'balance': balance, 'pay_receive': 'receive'}).execute()
             st.rerun()
