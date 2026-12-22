@@ -50,7 +50,7 @@ def add_item():
     taxes = st.selectbox('Tax Rate', [0, 'IGST@0.25%', 'GST@0.25%', 'IGST@3%', 'GST@3%', 'IGST@5%', 'GST@5%', 'IGST@12%', 'GST@12%', 'IGST@18%', 'GST@18%', 'IGST@28%', 'GST@28%', 'IGST@40%', 'GST@40%'])
 
     if st.button("Add the Item"):
-        sb.table(ITEM_TABLE).insert({'item_name': itemname, 'hsn': itemhsn, 'unit': unit, 'category': category, 'item_code': itemcode, 'sale_price': saleprice, 'purchase_price': purchaseprice, 'Taxes': taxes})
+        sb.table(ITEM_TABLE).insert({'item_name': itemname, 'hsn': itemhsn, 'unit': unit, 'category': category, 'item_code': itemcode, 'sale_price': saleprice, 'purchase_price': purchaseprice, 'Taxes': taxes}).execute()
         st.rerun()
 
 appcol1, appcol2 = st.columns(2)
@@ -58,4 +58,3 @@ appcol1, appcol2 = st.columns(2)
 with appcol1:
     if st.button('Add Item'):
         add_item()
-    
