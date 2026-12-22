@@ -53,8 +53,33 @@ def add_item():
         sb.table(ITEM_TABLE).insert({'item_name': itemname, 'hsn': itemhsn, 'unit': unit, 'category': category, 'item_code': itemcode, 'sale_price': saleprice, 'purchase_price': purchaseprice, 'Taxes': taxes}).execute()
         st.rerun()
 
+@st.dialog("Delete Item")
+def del_item():
+    itemdata = sb.table(ITEM_TABLE).select('item_name').execute().data
+    itemlist = []
+
+    for items in itemdata:
+        itemlist.append(items['item_name'])
+
+    remitem = st.selectbox('Item Name', itemlist)
+
+    if st.button('Remove Item'):
+        sb.table(ITEM_TABLE).delete().eq('item_name', remitem).execute()
+        st.rerun()
+
 appcol1, appcol2 = st.columns(2)
 
 with appcol1:
     if st.button('Add Item'):
         add_item()
+
+with appcol2:
+    if st.button("Delete Item"):
+        del_item()
+
+itemdata = sb.table(ITEM_TABLE).select('item_code', 'item_name', 'unit', 'category', 'HSN', 'stock', 'sale_price', 'purchase_price', 'Taxes').execute().data
+
+if itemdata:
+    st.dataframe(pd.DataFrame(itemdata))
+else:
+    st.info('No items data available')
