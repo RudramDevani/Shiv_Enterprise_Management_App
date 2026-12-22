@@ -77,7 +77,7 @@ with appcol2:
     if st.button("Delete Item"):
         del_item()
 
-itemdata = sb.table(ITEM_TABLE).select('item_code', 'item_name', 'unit', 'category', 'HSN', 'stock', 'sale_price', 'purchase_price', 'Taxes').execute().data
+itemdata = sb.table(ITEM_TABLE).select('item_code', 'item_name', 'unit', 'category', 'hsn', 'stock', 'sale_price', 'purchase_price', 'Taxes').execute().data
 
 if itemdata:
     st.dataframe(pd.DataFrame(itemdata))
