@@ -69,12 +69,12 @@ with purchase_tab:
 
         qty = st.number_input('Quantity')
         unit = itemunitlist[itemindex]
-        st.write(unit)
+        st.write('Unit: ', unit)
         price_per_unit = itempricelist[itemindex]
-        st.write(price_per_unit)
+        st.write('Price per Unit', price_per_unit)
         discount = st.number_input('Discount')
         tax = itemtaxlist[itemindex]
-        st.write(tax)
+        st.write('Tax', tax)
         amount = 0
 
         if tax == 0:
@@ -93,7 +93,7 @@ with purchase_tab:
             amount = qty*(price_per_unit + price_per_unit*0.28)
         elif tax in ['IGST@40%', 'GST@40%']:
             amount = qty*(price_per_unit + price_per_unit*0.40)
-        st.write(amount)
+        st.write('Amount', amount)
 
         amt = st.number_input('Amount Paid')
         balance += amount - amt
