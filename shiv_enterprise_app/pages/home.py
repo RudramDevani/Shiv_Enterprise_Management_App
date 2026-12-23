@@ -38,9 +38,9 @@ for sales in sales_list:
 
 for purchases in purchase_list:
     if purchases["return"] == True:
-        total_receive += (purchases["amount"] - purchases["amt_received_paid"])
+        total_receive += (purchases["amount"] - purchases["amt_paid_received"])
     elif purchases["return"] == False:
-        total_pay += (purchases["amount"] - purchases["amt_received_paid"])
+        total_pay += (purchases["amount"] - purchases["amt_paid_received"])
 
 
 col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color='green', delta_arrow="down", help="Amount not received, customers/parties owe the amount to you")
