@@ -3,14 +3,13 @@ def generatebill(invoice_no, titlename, seller_name, seller_address, party_label
     import num2words
 
     date = invoice_date
-    
-    si__list = [None]*15
-    goods__list = [None]*15
-    quantity__list = [None]*15
-    rate__list = [None]*15
-    unit__list = [None]*15
-    discount__list = [None]*15
-    amount__list = [None]*15
+    si__list = [" "]*15
+    goods__list = [" "]*15
+    quantity__list = [" "]*15
+    rate__list = [" "]*15
+    unit__list = [" "]*15
+    discount__list = [" "]*15
+    amount__list = [" "]*15
 
     for i in range(0, len(glist)):
         si__list[i] = i+1
@@ -23,7 +22,7 @@ def generatebill(invoice_no, titlename, seller_name, seller_address, party_label
 
     total_qty = sum(qlist)
     total = sum(alist)
-    total_words = num2words.num2words(total)
+    total_words = num2words(total)
 
     billhtml = f"""<!DOCTYPE html>
 <html lang="en">
