@@ -2,7 +2,7 @@ def generatebill(invoice_no, titlename, seller_name, seller_address, party_label
     import datetime
     import num2words
 
-    date = f"{invoice_date: %d-%m-%Y}"
+    date = invoice_date
     
     si__list = [None]*15
     goods__list = [None]*15
