@@ -3,47 +3,19 @@ import streamlit as st
 import pandas as pd
 from supabase import Client, create_client
 from postgrest.exceptions import APIError
-import subprocess, sys, tempfile, os
+from weasyprint import HTML
 from modules.bill import generatebill
 
-@st.cache_resource(show_spinner="Setting up PDF engine (first run only)...")
-def install_chromium():
-    subprocess.run(
-        [sys.executable, "-m", "playwright", "install", "chromium"],
-        check=True,
-    )
+# ---------- your business details ----------
 
-install_chromium()
+SELLER_NAME = 'JAY ARVINDBHAI DOBARIYA'
+SELLER_ADDRESS = 'Building No./Flat No .: 36 Saurashtra Darshan Kathodara, Behind Sukan Veli Appartment, Kamrej, Surat, Gujarat 394326'
+
+# ---------- PDF engine (WeasyPrint) ----------
 
 @st.cache_data(show_spinner="Creating PDF...")
 def html_to_pdf(html: str) -> bytes:
-    with tempfile.TemporaryDirectory() as tmp:
-        html_path = os.path.join(tmp, "invoice.html")
-        pdf_path = os.path.join(tmp, "invoice.pdf")
-
-        with open(html_path, "w", encoding="utf-8") as f:
-            f.write(html)
-
-        script = f'''
-from playwright.sync_api import sync_playwright
-import pathlib
-with sync_playwright() as p:
-    browser = p.chromium.launch()
-    page = browser.new_page()
-    page.goto(pathlib.Path(r"{html_path}").as_uri(), wait_until="networkidle")
-    page.pdf(path=r"{pdf_path}", format="A4", print_background=True,
-             margin={{"top": "0", "right": "0", "bottom": "0", "left": "0"}})
-    browser.close()
-'''
-        result = subprocess.run(
-            [sys.executable, "-c", script],
-            capture_output=True, text=True
-        )
-        if result.returncode != 0:
-            raise RuntimeError(result.stderr[-1500:])
-
-        with open(pdf_path, "rb") as f:
-            return f.read()
+    return HTML(string=html).write_pdf()
 
 # ---------- database setup ----------
 
@@ -62,6 +34,9 @@ PAYMENT_OUT_TABLE = 'payment_out'
 EXPENSE = 'expences'
 
 PAID_COL = 'amt_paid_received'   # paid (normal) / received back (return) column
+
+PURCHASE_COLUMNS = ['id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty',
+                    'price_per_unit', 'discount', 'tax', 'amount', PAID_COL, 'created_at', 'return']
 
 # ---------- helpers ----------
 # Balance convention: balance > 0 -> we need to pay, balance < 0 -> they need to pay us
@@ -263,6 +238,64 @@ def del_purchases():
             return
         st.rerun()
 
+# ---------- bill download (shared by both tabs) ----------
+
+def bill_download_section(rows, is_return: bool, bill_no):
+    prefix = 'ret' if is_return else 'pur'
+
+    if bill_no == 'all':
+        st.info('Select a bill number above to download its bill.')
+        return
+    if not rows:
+        return
+
+    # the same bill number can exist for different parties
+    party_names = sorted({r['party_name'] for r in rows})
+    if len(party_names) > 1:
+        party_name = st.selectbox(
+            'This bill number exists for several parties. Choose one',
+            party_names, key=f'{prefix}_bill_party')
+        rows = [r for r in rows if r['party_name'] == party_name]
+    else:
+        party_name = party_names[0]
+
+    rows = sorted(rows, key=lambda r: r['id'])
+    if len(rows) > 15:
+        st.warning('This bill has more than 15 items. Check that your bill template has room for them.')
+
+    party = next((p for p in partydata if p['party_name'] == party_name), {})
+
+    html_string = generatebill(
+        bill_no,
+        'Purchase Return' if is_return else 'Purchase Invoice',
+        SELLER_NAME,
+        SELLER_ADDRESS,
+        'Seller (Return to)' if is_return else 'Seller',
+        party_name,
+        party.get('address') or '',
+        party.get('gst_number') or '',
+        party.get('phone_number') or '',
+        rows[0]['created_at'],
+        [r['item'] for r in rows],
+        [r['qty'] for r in rows],
+        [r['price_per_unit'] for r in rows],
+        [r['unit'] for r in rows],
+        [r['discount'] for r in rows],
+        [r['amount'] for r in rows],
+    )
+
+    file_name = f"{'purchase_return' if is_return else 'purchase'}_{bill_no}"
+
+    try:
+        st.download_button('⬇️ Download Bill PDF', html_to_pdf(html_string),
+                           f'{file_name}.pdf', 'application/pdf', key=f'{prefix}_dl_pdf')
+    except Exception as e:
+        st.warning('PDF could not be created. You can download the HTML and use Print, then Save as PDF.')
+        st.code(f'{type(e).__name__}: {str(e)[-800:]}')
+
+    st.download_button('⬇️ Download Bill (HTML)', html_string,
+                       f'{file_name}.html', 'text/html', key=f'{prefix}_dl_html')
+
 # ---------- page ----------
 
 purchase_tab, return_tab, payment_tab, expences_tab = st.tabs(
@@ -287,53 +320,18 @@ with purchase_tab:
         if bills['bill_number'] not in billnolist:
             billnolist.append(bills['bill_number'])
 
-    select_by_billno = st.selectbox('Search by Bill Number', billnolist)
+    select_by_billno = st.selectbox('Search by Bill Number', billnolist, key='pur_billno_search')
     if select_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', False).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select(*PURCHASE_COLUMNS).eq('return', False).execute().data
+    else:
+        purchase_data = sb.table(PURCHASE_TABLE).select(*PURCHASE_COLUMNS).match({'bill_number': select_by_billno, 'return': False}).execute().data
+
+    if purchase_data:
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': False}).execute().data
-        st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
+        st.info('No purchases yet.')
 
-    party__label = 'Seller'
-    party__name = purchase_data[0]['party_name']
-    party__address = ''
-    party__gstin = ''
-    party__contact = 0
-    date = purchase_data[0]['created_at']
-
-    parties_data = sb.table(PARTY_TABLE).select('*').execute().data
-    for sellerdetail in parties_data:
-        if sellerdetail['party_name'] == party__name:
-            party__address = sellerdetail['address']
-            party__gstin = sellerdetail['gst_number']
-            party__contact = sellerdetail['phone_number']
-
-            break
-
-    seller__name = 'JAY ARVINDBHAI DOBARIYA'
-    seller__address = 'Building No./Flat No .: 36 Saurashtra Darshan Kathodara, Behind Sukan Veli Appartment, Kamrej, Surat, Gujarat 394326'
-    
-    goods_list = []
-    quantity_list = []
-    rate_list = []
-    unit_list = []
-    discount_list = []
-    amount_list = []
-    for goods in purchase_data:
-        goods_list.append(goods['item'])
-        quantity_list.append(goods['qty'])
-        rate_list.append(goods['price_per_unit'])
-        unit_list.append(goods['unit'])
-        discount_list.append(goods['discount'])
-        amount_list.append(goods['amount'])
-
-    html_string = generatebill(select_by_billno, 'Purchase Invoice', seller__name, seller__address, party__label, party__name, party__address, party__gstin, party__contact, date, goods_list, quantity_list, rate_list, unit_list, discount_list, amount_list)
-    st.download_button(
-    label="⬇️ Download Bill PDF",
-    data=html_to_pdf(html_string),
-    file_name="bill.pdf",
-    mime="application/pdf",)
+    bill_download_section(purchase_data, False, select_by_billno)
 
 with return_tab:
     col1, col2 = st.columns(2)
@@ -345,7 +343,7 @@ with return_tab:
             del_purchases()
 
     st.subheader('Recent Returns')
-    
+
     recent_return = sb.table(PURCHASE_TABLE).select('*').eq('return', True).execute().data
     billnumlist = ['all']
 
@@ -353,13 +351,18 @@ with return_tab:
         if bills['bill_number'] not in billnumlist:
             billnumlist.append(bills['bill_number'])
 
-    search_by_billno = st.selectbox('Search data by Bill Number', billnumlist)
+    search_by_billno = st.selectbox('Search data by Bill Number', billnumlist, key='ret_billno_search')
     if search_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', True).execute().data
-        st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
+        return_data = sb.table(PURCHASE_TABLE).select(*PURCHASE_COLUMNS).eq('return', True).execute().data
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': search_by_billno, 'return': True}).execute().data
-        st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
+        return_data = sb.table(PURCHASE_TABLE).select(*PURCHASE_COLUMNS).match({'bill_number': search_by_billno, 'return': True}).execute().data
+
+    if return_data:
+        st.dataframe(pd.DataFrame(return_data), hide_index=True)
+    else:
+        st.info('No returns yet.')
+
+    bill_download_section(return_data, True, search_by_billno)
 
 with payment_tab:
     st.info('Payment out coming soon.')
