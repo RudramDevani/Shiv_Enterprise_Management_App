@@ -20,21 +20,42 @@ PURCHASE_TABLE = 'purchase'
 PAYMENT_OUT_TABLE = 'payment_out'
 EXPENSE = 'expences'
 
-PAID_COL = 'amt_paid_received'   # paid-amount column in the purchase table
+PAID_COL = 'amt_paid_received'   # paid (normal) / received back (return) column
 
 # ---------- helpers ----------
+# Balance convention: balance > 0 -> we need to pay, balance < 0 -> they need to pay us
 
 def tax_rate(tax) -> float:
     """'GST@18%' -> 0.18, 'IGST@0.25%' -> 0.0025, 0 / None -> 0"""
     m = re.search(r'@\s*([\d.]+)\s*%', str(tax))
     return float(m.group(1)) / 100 if m else 0.0
 
+def calc_amount(qty, price, discount, tax) -> float:
+    """Tax is applied after discount."""
+    return round((qty * price - discount) * (1 + tax_rate(tax)), 2)
+
+def balance_effect(amount, settled, is_return) -> float:
+    """How one bill changes the party balance. The ONLY place the sign rule lives.
+    normal purchase: +(amount - paid)      -> we owe more
+    purchase return: -(amount - received)  -> we owe less (or they owe us)"""
+    due = amount - settled
+    return -due if is_return else due
+
 def pay_receive_label(balance: float):
+    balance = round(balance, 2)
     if balance > 0:
         return 'pay'
     if balance < 0:
         return 'receive'
     return None
+
+def describe_balance(balance: float) -> str:
+    balance = round(balance, 2)
+    if balance > 0:
+        return f"You need to pay ₹{balance:,.2f}"
+    if balance < 0:
+        return f"They need to pay you ₹{abs(balance):,.2f}"
+    return "Settled (₹0)"
 
 def get_party_balance(party_name: str):
     """Fresh balance straight from the database (None if the party doesn't exist)."""
@@ -42,6 +63,13 @@ def get_party_balance(party_name: str):
     if not rows:
         return None
     return rows[0]['balance'] or 0
+
+def save_party_balance(party_name: str, new_balance: float):
+    new_balance = round(new_balance, 2)
+    sb.table(PARTY_TABLE).update({
+        'balance': new_balance,
+        'pay_receive': pay_receive_label(new_balance),
+    }).eq('party_name', party_name).execute()
 
 # ---------- load data ----------
 
@@ -67,52 +95,58 @@ for parties in partydata:
     partynamelist.append(parties['party_name'])
     partycontactlist.append(parties['phone_number'])
 
-# ---------- dialogs ----------
+# ---------- one dialog for both purchase and return ----------
 
-@st.dialog('Add Purchases')
-def add_purchase():
+def bill_dialog_body(is_return: bool):
     if not partynamelist or not itemnamelist:
         st.warning('Add at least one party and one item first.')
         return
 
+    prefix = 'ret' if is_return else 'pur'   # keeps widget keys separate
+
     st.text('Party Details')
-    party_name = st.selectbox('Party Name', partynamelist)
+    party_name = st.selectbox('Party Name', partynamelist, key=f'{prefix}_party')
     contact = partycontactlist[partynamelist.index(party_name)]
     st.write(contact)
 
     st.divider()
-    st.text('Item Purchased Details')
+    st.text('Item Returned Details' if is_return else 'Item Purchased Details')
 
-    bill_number = st.text_input('Bill Number')
-    item = st.selectbox('Item', itemnamelist)
+    bill_number = st.text_input('Bill Number', key=f'{prefix}_bill')
+    item = st.selectbox('Item', itemnamelist, key=f'{prefix}_item')
     itemindex = itemnamelist.index(item)
 
-    qty = st.number_input('Quantity', min_value=0.0)
+    qty = st.number_input('Quantity', min_value=0.0, key=f'{prefix}_qty')
     unit = itemunitlist[itemindex]
     st.write('Unit: ', unit)
     price_per_unit = itempricelist[itemindex]
     st.write('Price per Unit', price_per_unit)
-    discount = st.number_input('Discount', min_value=0.0)
+    discount = st.number_input('Discount', min_value=0.0, key=f'{prefix}_disc')
     tax = itemtaxlist[itemindex]
     st.write('Tax', tax)
 
-    # tax is applied after discount
-    amount = round((qty * price_per_unit - discount) * (1 + tax_rate(tax)), 2)
+    amount = calc_amount(qty, price_per_unit, discount, tax)
     st.write('Amount', amount)
 
-    amt = st.number_input('Amount Paid', min_value=0.0)
+    amt = st.number_input(
+        'Amount Received Back' if is_return else 'Amount Paid',
+        min_value=0.0, key=f'{prefix}_amt',
+    )
 
-    if st.button('Add Data'):
+    # live preview of the new balance
+    old_balance = get_party_balance(party_name)
+    if old_balance is not None:
+        new_balance = old_balance + balance_effect(amount, amt, is_return)
+        st.info(f"Current: {describe_balance(old_balance)}\n\nAfter saving: {describe_balance(new_balance)}")
+
+    if st.button('Add Return' if is_return else 'Add Data', key=f'{prefix}_save'):
         if qty <= 0:
             st.error('Quantity must be more than 0.')
             return
+        if old_balance is None:
+            st.error('Party not found.')
+            return
         try:
-            old_balance = get_party_balance(party_name)
-            if old_balance is None:
-                st.error('Party not found.')
-                return
-            new_balance = old_balance + amount - amt
-
             sb.table(PURCHASE_TABLE).insert({
                 'bill_number': bill_number,
                 'party_name': party_name,
@@ -125,18 +159,23 @@ def add_purchase():
                 'tax': tax,
                 'amount': amount,
                 PAID_COL: amt,
-                'return': False,
+                'return': is_return,
             }).execute()
-
-            sb.table(PARTY_TABLE).update({
-                'balance': new_balance,
-                'pay_receive': pay_receive_label(new_balance),
-            }).eq('party_name', party_name).execute()
+            save_party_balance(party_name, old_balance + balance_effect(amount, amt, is_return))
         except APIError as e:
             st.error(f'Could not save (error code {e.code}). Check the column names.')
             return
         st.rerun()
 
+@st.dialog('Add Purchases')
+def add_purchase():
+    bill_dialog_body(is_return=False)
+
+@st.dialog('Add Purchase Return')
+def add_return():
+    bill_dialog_body(is_return=True)
+
+# ---------- delete ----------
 
 @st.dialog('Delete Purchases')
 def del_purchases():
@@ -146,45 +185,38 @@ def del_purchases():
         .execute().data
     )
     if not rows:
-        st.info('No purchases to delete.')
+        st.info('Nothing to delete.')
         return
 
     labels = {
-        r['id']: f"#{r['id']} | {str(r['created_at'])[:10]} | Bill {r['bill_number']} | "
+        r['id']: f"#{r['id']} | {str(r['created_at'])[:10]} | "
+                 f"{'RETURN' if r.get('return') else 'Purchase'} | Bill {r['bill_number']} | "
                  f"{r['party_name']} | {r['item']} | ₹{r['amount']}"
         for r in rows
     }
     chosen_id = st.selectbox(
-        'Select the purchase to delete (latest 50)',
+        'Select the entry to delete (latest 50)',
         list(labels.keys()),
         format_func=lambda i: labels[i],
     )
     row = next(r for r in rows if r['id'] == chosen_id)
 
-    paid = row.get(PAID_COL) or 0
-    due = row['amount'] - paid
+    settled = row.get(PAID_COL) or 0
+    effect = balance_effect(row['amount'], settled, bool(row.get('return')))
     st.write(f"Party: **{row['party_name']}**")
-    st.write(f"Amount: ₹{row['amount']}  |  Paid: ₹{paid}  |  Unpaid: ₹{due}")
-    st.caption("Deleting this also reverses its effect on the party's balance.")
+    st.write(f"Amount: ₹{row['amount']}  |  {'Received back' if row.get('return') else 'Paid'}: ₹{settled}")
+    st.caption(f"Deleting this changes the party balance by ₹{-effect:,.2f}.")
 
-    confirm = st.checkbox('Yes, delete this purchase permanently')
+    confirm = st.checkbox('Yes, delete this entry permanently')
 
-    if st.button('Delete Purchase', disabled=not confirm):
-        # this purchase added (amount - paid) to the balance (a return row did the opposite)
-        effect = due * (-1 if row.get('return') else 1)
+    if st.button('Delete', disabled=not confirm):
         try:
             current = get_party_balance(row['party_name'])
-
             sb.table(PURCHASE_TABLE).delete().eq('id', row['id']).execute()
-
             if current is not None:
-                new_balance = current - effect
-                sb.table(PARTY_TABLE).update({
-                    'balance': new_balance,
-                    'pay_receive': pay_receive_label(new_balance),
-                }).eq('party_name', row['party_name']).execute()
+                save_party_balance(row['party_name'], current - effect)
             else:
-                st.warning('Purchase deleted, but the party was not found, so no balance was changed.')
+                st.warning('Entry deleted, but the party was not found, so no balance was changed.')
         except APIError as e:
             st.error(f'Could not delete (error code {e.code}).')
             return
@@ -207,7 +239,7 @@ with purchase_tab:
 
     st.subheader('Recent Purchases')
     recent = (
-        sb.table(PURCHASE_TABLE).select('*')
+        sb.table(PURCHASE_TABLE).select('*').eq('return', False)
         .order('id', desc=True).limit(10)
         .execute().data
     )
@@ -217,7 +249,24 @@ with purchase_tab:
         st.info('No purchases yet.')
 
 with return_tab:
-    st.info('Purchase returns coming soon.')
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button('Add Purchase Return'):
+            add_return()
+    with col2:
+        if st.button('Delete Return'):
+            del_purchases()
+
+    st.subheader('Recent Returns')
+    recent_ret = (
+        sb.table(PURCHASE_TABLE).select('*').eq('return', True)
+        .order('id', desc=True).limit(10)
+        .execute().data
+    )
+    if recent_ret:
+        st.dataframe(pd.DataFrame(recent_ret), hide_index=True)
+    else:
+        st.info('No returns yet.')
 
 with payment_tab:
     st.info('Payment out coming soon.')
