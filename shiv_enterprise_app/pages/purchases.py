@@ -248,10 +248,10 @@ with purchase_tab:
 
     select_by_billno = st.selectbox('Search by Bill Number', billnolist)
     if select_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('*').eq('return', False).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').eq('return', False).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('*').match({'bill_number': select_by_billno, 'return': False}).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': False}).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
 
 with return_tab:
@@ -264,15 +264,21 @@ with return_tab:
             del_purchases()
 
     st.subheader('Recent Returns')
-    recent_ret = (
-        sb.table(PURCHASE_TABLE).select('*').eq('return', True)
-        .order('id', desc=True)
-        .execute().data
-    )
-    if recent_ret:
-        st.dataframe(pd.DataFrame(recent_ret), hide_index=True)
+    
+    recent_purchase = sb.table(PURCHASE_TABLE).select('*').execute().data
+    billnolist = ['all']
+
+    for bills in recent_purchase:
+        if bills['bill_number'] not in billnolist:
+            billnolist.append(bills['bill_number'])
+
+    select_by_billno = st.selectbox('Search by Bill Number', billnolist)
+    if select_by_billno == 'all':
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').eq('return', True).execute().data
+        st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        st.info('No returns yet.')
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': True}).execute().data
+        st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
 
 with payment_tab:
     st.info('Payment out coming soon.')
