@@ -3,3 +3,5 @@ supabase>=2.20
 pandas
 jinja2
 weasyprint
+num2words
+datetime
