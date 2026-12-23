@@ -272,12 +272,12 @@ with return_tab:
         if bills['bill_number'] not in billnolist:
             billnolist.append(bills['bill_number'])
 
-    select_by_billno = st.selectbox('Search by Bill Number', billnolist)
-    if select_by_billno == 'all':
+    search_by_billno = st.selectbox('Search by Bill Number', billnolist)
+    if search_by_billno == 'all':
         purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', True).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': True}).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': search_by_billno, 'return': True}).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
 
 with payment_tab:
@@ -285,3 +285,4 @@ with payment_tab:
 
 with expences_tab:
     st.info('Expences coming soon.')
+    
