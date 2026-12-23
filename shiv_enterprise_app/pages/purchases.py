@@ -248,12 +248,12 @@ with purchase_tab:
 
     select_by_billno = st.selectbox('Search by Bill Number', billnolist)
     if select_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('*').execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('*').eq('return', False).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('*').eq('bill_number', select_by_billno).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('*').match({'bill_number': select_by_billno, 'return': False}).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
-        
+
 with return_tab:
     col1, col2 = st.columns(2)
     with col1:
