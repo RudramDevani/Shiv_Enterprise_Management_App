@@ -2,6 +2,6 @@ streamlit
 supabase>=2.20
 pandas
 jinja2
-weasyprint
+playwright
 num2words
 datetime
