@@ -240,8 +240,7 @@ with purchase_tab:
     st.subheader('Recent Purchases')
     recent = (
         sb.table(PURCHASE_TABLE).select('*').eq('return', False)
-        .order('id', desc=True).limit(10)
-        .execute().data
+        .order('id', desc=True).execute().data
     )
     if recent:
         st.dataframe(pd.DataFrame(recent), hide_index=True)
@@ -260,7 +259,7 @@ with return_tab:
     st.subheader('Recent Returns')
     recent_ret = (
         sb.table(PURCHASE_TABLE).select('*').eq('return', True)
-        .order('id', desc=True).limit(10)
+        .order('id', desc=True)
         .execute().data
     )
     if recent_ret:
