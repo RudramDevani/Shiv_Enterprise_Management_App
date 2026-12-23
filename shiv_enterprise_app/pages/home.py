@@ -2,10 +2,10 @@ import streamlit as st
 import pandas as pd
 from supabase import create_client, Client
 import datetime as dt
-import math
 
 PURCHASE_TABLE = "purchase"   # change to "purchases" if that is the exact name in Supabase
 PARTY_TABLE = 'parties'
+EXPENSE_TABLE = 'expences'
 
 #database config
 
@@ -29,6 +29,7 @@ col1, col2 = st.columns(2)
 sales_list = sb.table('sales').select('*').execute().data
 purchase_list = sb.table(PURCHASE_TABLE).select('*').execute().data
 party_list = sb.table(PARTY_TABLE).select('*').execute().data
+expense_list = sb.table(EXPENSE_TABLE).select('*').execute().data
 
 total_receive = 0
 total_pay = 0
@@ -45,7 +46,11 @@ col2.metric("Payable", total_pay, delta="Remains to Pay", delta_color='red', del
 
 # ---------- graph ----------
 # default range = first record date to last record date (or today if there is no data)
-all_dates = [dt.date.fromisoformat(r['created_at'][:10]) for r in sales_list + purchase_list]
+all_dates = [
+    dt.date.fromisoformat(r['created_at'][:10])
+    for r in sales_list + purchase_list + expense_list
+    if r.get('created_at')
+]
 default_start = min(all_dates) if all_dates else dt.date.today()
 default_end = max(all_dates) if all_dates else dt.date.today()
 
@@ -81,8 +86,20 @@ def split_by_day(rows):
                 normal[d] += r['amount']
     return normal, returned
 
+def expenses_by_day(rows):
+    """Returns {date: total expence amount}."""
+    totals = {d: 0 for d in days}
+    for r in rows:
+        if not r.get('created_at'):
+            continue
+        d = dt.date.fromisoformat(r['created_at'][:10])
+        if stdate <= d <= eddate:
+            totals[d] += r['amount'] or 0
+    return totals
+
 sales_by_day, sales_ret_by_day = split_by_day(sales_list)
 purch_by_day, purch_ret_by_day = split_by_day(purchase_list)
+expense_by_day = expenses_by_day(expense_list)
 
 chart_df = pd.DataFrame(
     {
@@ -90,20 +107,22 @@ chart_df = pd.DataFrame(
         "Sales Returns": [sales_ret_by_day[d] for d in days],
         "Purchases": [purch_by_day[d] for d in days],
         "Purchase Returns": [purch_ret_by_day[d] for d in days],
+        "Expences": [expense_by_day[d] for d in days],
     },
     index=pd.to_datetime(days),
 )
 
-# Sales - sales returns - purchases + purchase returns (money in minus money out)
+# Sales - sales returns - purchases + purchase returns - expences (money in minus money out)
 chart_df["Net"] = (
     chart_df["Sales"] - chart_df["Sales Returns"]
     - chart_df["Purchases"] + chart_df["Purchase Returns"]
+    - chart_df["Expences"]
 )
 
 st.line_chart(
     chart_df,
-    color=["#2e7d32", "#d32f2f", "#f57c00", "#7b1fa2", "#1976d2"],
-    # green, red, orange, purple, blue
+    color=["#2e7d32", "#d32f2f", "#f57c00", "#7b1fa2", "#795548", "#1976d2"],
+    # green, red, orange, purple, brown, blue
     x_label="Date",
     y_label="Amount (₹)",
 )
