@@ -487,3 +487,118 @@ with payment_tab:
         st.dataframe(pd.DataFrame(payments), hide_index=True)
     else:
         st.info('No payments yet.')
+
+# ---------- expences ----------
+
+NEW_CATEGORY = '➕ New category'
+
+def get_expense_categories() -> list:
+    rows = sb.table(EXPENSE).select('expence_category').execute().data
+    return sorted({r['expence_category'] for r in rows if r.get('expence_category')})
+
+@st.dialog('Add Expence')
+def add_expense():
+    categories = get_expense_categories()
+
+    choice = st.selectbox('Expence Category', categories + [NEW_CATEGORY], key='ex_cat_select')
+    if choice == NEW_CATEGORY:
+        category = st.text_input('New category name', key='ex_cat_new').strip()
+    else:
+        category = choice
+
+    expence_number = st.text_input('Expence Number', key='ex_number')
+    item = st.text_input('Item', key='ex_item')
+    qty = st.number_input('Quantity', min_value=0.0, value=1.0, key='ex_qty')
+    price_per_unit = st.number_input('Price per Unit', min_value=0.0, key='ex_price')
+
+    amount = round(qty * price_per_unit, 2)
+    st.write('Amount', amount)
+
+    if st.button('Save Expence', key='ex_save'):
+        if not category:
+            st.error('Please enter a category.')
+            return
+        if not item.strip():
+            st.error('Please enter the item.')
+            return
+        if qty <= 0 or price_per_unit <= 0:
+            st.error('Quantity and price must be more than 0.')
+            return
+        try:
+            sb.table(EXPENSE).insert({
+                'expence_category': category,
+                'expence_number': expence_number.strip(),
+                'item': item.strip(),
+                'qty': qty,
+                'price_per_unit': price_per_unit,
+                'amount': amount,
+            }).execute()
+        except APIError as e:
+            st.error(f'Could not save (error code {e.code}). Check the table and column names.')
+            return
+        st.rerun()
+
+
+@st.dialog('Delete Expence')
+def delete_expense():
+    rows = (
+        sb.table(EXPENSE).select('*')
+        .order('id', desc=True).limit(50)
+        .execute().data
+    )
+    if not rows:
+        st.info('No expences to delete.')
+        return
+
+    labels = {
+        r['id']: f"#{r['id']} | {str(r.get('created_at') or '')[:10]} | {r['expence_category']} | "
+                 f"No. {r.get('expence_number') or '-'} | {r['item']} | ₹{r['amount']}"
+        for r in rows
+    }
+    chosen_id = st.selectbox(
+        'Select the expence to delete (latest 50)',
+        list(labels.keys()),
+        format_func=lambda i: labels[i],
+        key='ex_del_select',
+    )
+
+    confirm = st.checkbox('Yes, delete this expence permanently', key='ex_del_confirm')
+
+    if st.button('Delete Expence', disabled=not confirm, key='ex_del_btn'):
+        try:
+            sb.table(EXPENSE).delete().eq('id', chosen_id).execute()
+        except APIError as e:
+            st.error(f'Could not delete (error code {e.code}).')
+            return
+        st.rerun()
+
+with expences_tab:
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button('Add Expence', key='btn_add_expense'):
+            add_expense()
+    with col2:
+        if st.button('Delete Expence', key='btn_del_expense'):
+            delete_expense()
+
+    st.subheader('Expences')
+
+    search_category = st.selectbox(
+        'Search by Expence Category',
+        ['all'] + get_expense_categories(),
+        key='ex_search_category',
+    )
+
+    query = sb.table(EXPENSE).select('*')
+    if search_category != 'all':
+        query = query.eq('expence_category', search_category)
+    expense_rows = query.order('id', desc=True).execute().data
+
+    if expense_rows:
+        st.metric(
+            'Total Expence' if search_category == 'all' else f'Total: {search_category}',
+            f"₹ {sum(r['amount'] or 0 for r in expense_rows):,.2f}",
+        )
+        st.dataframe(pd.DataFrame(expense_rows), hide_index=True)
+    else:
+        st.info('No expences yet.' if search_category == 'all' else 'No expences in this category.')
