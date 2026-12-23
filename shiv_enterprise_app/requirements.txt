@@ -1,5 +1,5 @@
 streamlit
-supabase==2.27.2
+supabase>=2.20
 pandas
-numpy
-matplotlib
+jinja2
+weasyprint
