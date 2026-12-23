@@ -3,6 +3,12 @@ import streamlit as st
 import pandas as pd
 from supabase import Client, create_client
 from postgrest.exceptions import APIError
+from weasyprint import HTML
+from modules.bill import generatebill
+
+@st.cache_data(show_spinner=False)
+def html_to_pdf(html_string: str) -> bytes:
+    return HTML(string=html_string).write_pdf()
 
 # ---------- database setup ----------
 
@@ -248,11 +254,51 @@ with purchase_tab:
 
     select_by_billno = st.selectbox('Search by Bill Number', billnolist)
     if select_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', False).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', False).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': False}).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': False}).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
+
+    party__label = 'Seller'
+    party__name = purchase_data[0]['party_name']
+    party__address = ''
+    party__gstin = ''
+    party__contact = 0
+    date = purchase_data[0]['created_at']
+
+    parties_data = sb.table(PARTY_TABLE).select('*').execute().data
+    for sellerdetail in parties_data:
+        if sellerdetail['party_name'] == party__name:
+            party__address = sellerdetail('address')
+            party__gstin = sellerdetail('gst_number')
+            party__contact = sellerdetail('phone_number')
+
+            break
+
+    seller__name = 'JAY ARVINDBHAI DOBARIYA'
+    seller__address = 'Building No./Flat No .: 36 Saurashtra Darshan Kathodara, Behind Sukan Veli Appartment, Kamrej, Surat, Gujarat 394326'
+    
+    goods_list = []
+    quantity_list = []
+    rate_list = []
+    unit_list = []
+    discount_list = []
+    amount_list = []
+    for goods in purchase_data:
+        goods_list.append(goods['item'])
+        quantity_list.append(goods['qty'])
+        rate_list.append(goods['price_per_unit'])
+        unit_list.append(goods['unit'])
+        discount_list.append(goods['discount'])
+        amount_list.append(goods['amount'])
+
+    html_string = generatebill(select_by_billno, 'Purchase Invoice', seller__name, seller__address, party__label, party__name, party__address, party__gstin, party__contact, date, goods_list, quantity_list, rate_list, unit_list, discount_list, amount_list)
+    st.download_button(
+    label="⬇️ Download Bill PDF",
+    data=html_to_pdf(html_string),
+    file_name="bill.pdf",
+    mime="application/pdf",)
 
 with return_tab:
     col1, col2 = st.columns(2)
@@ -274,10 +320,10 @@ with return_tab:
 
     search_by_billno = st.selectbox('Search data by Bill Number', billnumlist)
     if search_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', True).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', True).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': search_by_billno, 'return': True}).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': search_by_billno, 'return': True}).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
 
 with payment_tab:
