@@ -239,7 +239,7 @@ with purchase_tab:
 
     st.subheader('Recent Purchases')
 
-    recent_purchase = sb.table(PURCHASE_TABLE).select('*').execute().data
+    recent_purchase = sb.table(PURCHASE_TABLE).select('*').eq('return', False).execute().data
     billnolist = ['all']
 
     for bills in recent_purchase:
@@ -265,7 +265,7 @@ with return_tab:
 
     st.subheader('Recent Returns')
     
-    recent_return = sb.table(PURCHASE_TABLE).select('*').execute().data
+    recent_return = sb.table(PURCHASE_TABLE).select('*').eq('return', True).execute().data
     billnumlist = ['all']
 
     for bills in recent_return:
