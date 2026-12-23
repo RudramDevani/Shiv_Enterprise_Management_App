@@ -37,10 +37,6 @@ PAID_COL = 'amt_received_paid'   # received (normal sale) / refunded (return) co
 SALES_COLUMNS = ['id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty',
                  'price_per_unit', 'discount', 'tax', 'amount', PAID_COL, 'created_at', 'return']
 
-TAX_OPTIONS = [0, 'IGST@0.25%', 'GST@0.25%', 'IGST@3%', 'GST@3%', 'IGST@5%', 'GST@5%',
-               'IGST@12%', 'GST@12%', 'IGST@18%', 'GST@18%', 'IGST@28%', 'GST@28%',
-               'IGST@40%', 'GST@40%']
-
 NO_BILL = '— No specific bill —'
 
 # ---------- helpers ----------
@@ -50,10 +46,6 @@ def tax_rate(tax) -> float:
     """'GST@18%' -> 0.18, 'IGST@0.25%' -> 0.0025, 0 / None -> 0"""
     m = re.search(r'@\s*([\d.]+)\s*%', str(tax))
     return float(m.group(1)) / 100 if m else 0.0
-
-def calc_amount(qty, price, discount, tax) -> float:
-    """Tax is applied after discount."""
-    return round((qty * price - discount) * (1 + tax_rate(tax)), 2)
 
 def balance_effect(amount, settled, is_return) -> float:
     """How one bill changes the party balance. The ONLY place the sign rule lives.
@@ -144,16 +136,17 @@ def bill_dialog_body(is_return: bool):
     st.write('Price per Unit', price_per_unit)
     discount = st.number_input('Discount', min_value=0.0, key=f'{prefix}_disc')
 
-    # tax dropdown starts on the item's own tax, and you can change it
-    item_tax = itemtaxlist[itemindex]
-    try:
-        tax_index = TAX_OPTIONS.index(item_tax)
-    except ValueError:
-        tax_index = 0
-    tax = st.selectbox('Tax', TAX_OPTIONS, index=tax_index, key=f'{prefix}_tax_{item}')
+    # tax comes from the item, no need to ask again
+    tax = itemtaxlist[itemindex]
+    st.write('Tax', tax)
 
-    amount = calc_amount(qty, price_per_unit, discount, tax)
-    st.write('Amount', amount)
+    taxable = qty * price_per_unit - discount          # amt
+    tax_amount = round(taxable * tax_rate(tax), 2)     # amt * 18 / 100
+    amount = round(taxable + tax_amount, 2)            # amt + amt * 18 / 100
+
+    st.write('Amount before tax', round(taxable, 2))
+    st.write('Tax amount', tax_amount)
+    st.write('Total Amount', amount)
 
     amt = st.number_input(
         'Amount Refunded' if is_return else 'Amount Received',
