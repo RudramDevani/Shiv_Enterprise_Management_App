@@ -305,9 +305,9 @@ with purchase_tab:
     parties_data = sb.table(PARTY_TABLE).select('*').execute().data
     for sellerdetail in parties_data:
         if sellerdetail['party_name'] == party__name:
-            party__address = sellerdetail('address')
-            party__gstin = sellerdetail('gst_number')
-            party__contact = sellerdetail('phone_number')
+            party__address = sellerdetail['address']
+            party__gstin = sellerdetail['gst_number']
+            party__contact = sellerdetail['phone_number']
 
             break
 
