@@ -364,8 +364,126 @@ with return_tab:
 
     bill_download_section(return_data, True, search_by_billno)
 
-with payment_tab:
-    st.info('Payment out coming soon.')
+# ---------- payment out ----------
+# A payment out of X always does: new_balance = old_balance - X
 
-with expences_tab:
-    st.info('Expences coming soon.')
+NO_BILL = '— No specific bill —'
+
+@st.dialog('Add Payment Out')
+def add_payment():
+    if not partynamelist:
+        st.warning('Add at least one party first.')
+        return
+
+    party_name = st.selectbox('Party Name', partynamelist, key='po_party')
+
+    # purchase bills of this party (normal purchases only, not returns)
+    bills = (
+        sb.table(PURCHASE_TABLE).select('bill_number, amount')
+        .eq('party_name', party_name).eq('return', False)
+        .execute().data
+    )
+    bill_totals = {}
+    for b in bills:
+        bill_totals[b['bill_number']] = bill_totals.get(b['bill_number'], 0) + (b['amount'] or 0)
+
+    bill_choice = st.selectbox(
+        'Against Bill No. (optional)',
+        [NO_BILL] + list(bill_totals.keys()),
+        format_func=lambda b: b if b == NO_BILL else f'Bill {b}  (₹{bill_totals[b]:,.2f})',
+        key='po_bill',
+    )
+
+    paid = st.number_input('Amount Paid', min_value=0.0, step=100.0, key='po_paid')
+
+    old_balance = get_party_balance(party_name)
+    if old_balance is not None:
+        new_balance = old_balance - paid
+        st.info(f"Current: {describe_balance(old_balance)}\n\nAfter saving: {describe_balance(new_balance)}")
+        if paid > 0 and new_balance < 0:
+            st.warning('This is more than you owe this party, so they will owe you the difference.')
+
+    if st.button('Save Payment', key='po_save'):
+        if paid <= 0:
+            st.error('Amount paid must be more than 0.')
+            return
+        if old_balance is None:
+            st.error('Party not found.')
+            return
+        try:
+            sb.table(PAYMENT_OUT_TABLE).insert({
+                'bill_no': None if bill_choice == NO_BILL else bill_choice,
+                'party_name': party_name,
+                'paid': paid,
+            }).execute()
+            save_party_balance(party_name, old_balance - paid)
+        except APIError as e:
+            st.error(f'Could not save (error code {e.code}). Check the table and column names.')
+            return
+        st.rerun()
+
+
+@st.dialog('Delete Payment Out')
+def delete_payment():
+    rows = (
+        sb.table(PAYMENT_OUT_TABLE).select('*')
+        .order('id', desc=True).limit(50)
+        .execute().data
+    )
+    if not rows:
+        st.info('No payments to delete.')
+        return
+
+    labels = {
+        r['id']: f"#{r['id']} | {str(r.get('created_at') or '')[:10]} | {r['party_name']} | "
+                 f"Bill {r.get('bill_no') or '-'} | ₹{r['paid']}"
+        for r in rows
+    }
+    chosen_id = st.selectbox(
+        'Select the payment to delete (latest 50)',
+        list(labels.keys()),
+        format_func=lambda i: labels[i],
+        key='po_del_select',
+    )
+    row = next(r for r in rows if r['id'] == chosen_id)
+
+    st.write(f"Party: **{row['party_name']}**  |  Paid: ₹{row['paid']}")
+    st.caption(f"Deleting this adds ₹{row['paid']:,.2f} back to what you owe this party.")
+
+    confirm = st.checkbox('Yes, delete this payment permanently', key='po_del_confirm')
+
+    if st.button('Delete Payment', disabled=not confirm, key='po_del_btn'):
+        try:
+            current = get_party_balance(row['party_name'])
+            sb.table(PAYMENT_OUT_TABLE).delete().eq('id', row['id']).execute()
+            if current is not None:
+                save_party_balance(row['party_name'], current + row['paid'])
+            else:
+                st.warning('Payment deleted, but the party was not found, so no balance was changed.')
+        except APIError as e:
+            st.error(f'Could not delete (error code {e.code}).')
+            return
+        st.rerun()
+
+with payment_tab:
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button('Add Payment Out', key='btn_add_payment'):
+            add_payment()
+    with col2:
+        if st.button('Delete Payment Out', key='btn_del_payment'):
+            delete_payment()
+
+    st.subheader('Recent Payments')
+
+    payments = sb.table(PAYMENT_OUT_TABLE).select('*').order('id', desc=True).execute().data
+    if payments:
+        names = ['all'] + sorted({p['party_name'] for p in payments})
+        chosen_party = st.selectbox('Filter by Party', names, key='po_filter_party')
+        if chosen_party != 'all':
+            payments = [p for p in payments if p['party_name'] == chosen_party]
+
+        st.metric('Total Paid', f"₹ {sum(p['paid'] or 0 for p in payments):,.2f}")
+        st.dataframe(pd.DataFrame(payments), hide_index=True)
+    else:
+        st.info('No payments yet.')
