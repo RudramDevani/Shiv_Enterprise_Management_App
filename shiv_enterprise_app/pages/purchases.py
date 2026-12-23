@@ -238,14 +238,15 @@ with purchase_tab:
             del_purchases()
 
     st.subheader('Recent Purchases')
-    recent = (
-        sb.table(PURCHASE_TABLE).select('*').eq('return', False)
-        .order('id', desc=True).execute().data
-    )
-    if recent:
-        st.dataframe(pd.DataFrame(recent), hide_index=True)
-    else:
-        st.info('No purchases yet.')
+
+    recent_purchase = sb.table(PURCHASE_TABLE).select('*').execute().data
+    billnolist = ['all']
+
+    for bills in recent_purchase:
+        if bills['bill_number'] not in billnolist:
+            billnolist.append(bills['bill_number'])
+
+    select_by_billno = st.selectbox('Search by Bill Number', billnolist)
 
 with return_tab:
     col1, col2 = st.columns(2)
