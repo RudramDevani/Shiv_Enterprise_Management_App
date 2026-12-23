@@ -265,14 +265,14 @@ with return_tab:
 
     st.subheader('Recent Returns')
     
-    recent_purchase = sb.table(PURCHASE_TABLE).select('*').execute().data
-    billnolist = ['all']
+    recent_return = sb.table(PURCHASE_TABLE).select('*').execute().data
+    billnumlist = ['all']
 
-    for bills in recent_purchase:
-        if bills['bill_number'] not in billnolist:
-            billnolist.append(bills['bill_number'])
+    for bills in recent_return:
+        if bills['bill_number'] not in billnumlist:
+            billnumlist.append(bills['bill_number'])
 
-    search_by_billno = st.selectbox('Search by Bill Number', billnolist)
+    search_by_billno = st.selectbox('Search data by Bill Number', billnumlist)
     if search_by_billno == 'all':
         purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', True).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
@@ -285,4 +285,3 @@ with payment_tab:
 
 with expences_tab:
     st.info('Expences coming soon.')
-    
