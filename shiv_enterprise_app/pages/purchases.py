@@ -248,10 +248,10 @@ with purchase_tab:
 
     select_by_billno = st.selectbox('Search by Bill Number', billnolist)
     if select_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').eq('return', False).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', False).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': False}).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': False}).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
 
 with return_tab:
@@ -274,10 +274,10 @@ with return_tab:
 
     select_by_billno = st.selectbox('Search by Bill Number', billnolist)
     if select_by_billno == 'all':
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').eq('return', True).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').eq('return', True).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
     else:
-        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amount_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': True}).execute().data
+        purchase_data = sb.table(PURCHASE_TABLE).select('id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'price_per_unit', 'discount', 'tax', 'amount', 'amt_paid_received', 'created_at', 'return').match({'bill_number': select_by_billno, 'return': True}).execute().data
         st.dataframe(pd.DataFrame(purchase_data), hide_index=True)
 
 with payment_tab:
