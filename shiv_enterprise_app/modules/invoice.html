@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice {{invoice_no}}</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Helvetica, Arial, "Liberation Sans", sans-serif; font-size: 9pt; color: #000; margin: 0; background: #fff; }
+  .page { width: 190mm; max-width: 100%; margin: 0 auto; }
+  h1.title { text-align: center; font-size: 11pt; margin: 0 0 3px 0; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  td, th { padding: 3px 4px; vertical-align: top; }
+  .b { font-weight: 700; } .i { font-style: italic; }
+  .r { text-align: right; } .c { text-align: center; } .small { font-size: 8pt; }
+
+  .head { border: 0.7px solid #000; }
+  .head > tbody > tr > td { padding: 0; }
+  .head .left { width: 50%; border-right: 0.7px solid #000; }
+  .seller { padding: 4px; border-bottom: 0.7px solid #000; font-size: 10pt; white-space: pre-line; }
+  .buyer { padding: 4px; min-height: 40mm; }
+  .buyer div { white-space: pre-line; }
+  .buyer .name { font-size: 10pt; font-weight: 700; margin-top: 2px; }
+  .meta td { border-right: 0.7px solid #000; border-bottom: 0.7px solid #000; height: 12mm; }
+  .meta td:last-child { border-right: none; }
+  .meta tr:last-child td { border-bottom: none; }
+  .meta .lbl { font-size: 8pt; display: block; }
+  .meta .val { font-size: 10pt; font-weight: 700; display: block; margin-top: 1px; }
+
+  .items { border-left: 0.7px solid #000; border-right: 0.7px solid #000; border-bottom: 0.7px solid #000; }
+  .items th { border: 0.7px solid #000; font-size: 8pt; font-weight: 400; text-align: center; vertical-align: middle; padding: 3px 2px; }
+  .items thead th { border-top: 1px solid #000; }
+  .items td { border-left: 0.7px solid #000; border-right: 0.7px solid #000; height: 6.2mm; }
+  .items tbody td:first-child { border-left: none; }
+  .items tbody td:last-child { border-right: none; }
+  .items tfoot td { border: 0.7px solid #000; padding: 4px; }
+  .items tfoot td.nl { border-left: none; } .items tfoot td.nr { border-right: none; }
+
+  .foot { border: 0.7px solid #000; border-top: none; }
+  .foot td { padding: 4px; }
+  .foot .decl { width: 50%; font-size: 7.5pt; }
+  .foot .sig { width: 50%; border-left: 0.7px solid #000; text-align: right; }
+  .sign-space { height: 16mm; }
+  .computer { text-align: center; font-size: 8.5pt; margin-top: 6px; }
+  @media screen { body { background: #e5e5e5; } .page { background: #fff; margin: 15px auto; padding: 10mm; box-shadow: 0 2px 12px rgba(0,0,0,.2); } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1 class="title">{{title}}</h1>
+
+<!-- ===== HEADER ===== -->
+<table class="head"><tbody><tr>
+  <td class="left">
+    <div class="seller"><span class="b">{{seller_name}}</span>
+{{seller_address}}</div>
+    <div class="buyer">
+      <span class="small">{{party_label}}</span>
+      <div class="name">{{party_name}}</div>
+      <div>{{party_address}}</div>
+      <div>{{party_gstin}}</div>
+      <div>{{party_phone}}</div>
+    </div>
+  </td>
+  <td>
+    <table class="meta">
+      <tr><td><span class="lbl">Invoice No.</span><span class="val">{{invoice_no}}</span></td>
+          <td><span class="lbl">Dated</span><span class="val">{{date}}</span></td></tr>
+      <tr><td><span class="lbl">Delivery Note</span><span class="val"></span></td>
+          <td><span class="lbl">Mode/Terms of Payment</span><span class="val">{{payment_terms}}</span></td></tr>
+      <tr><td><span class="lbl">Reference No. &amp; Date.</span><span class="val"></span></td>
+          <td><span class="lbl">Other References</span><span class="val"></span></td></tr>
+      <tr><td><span class="lbl">Buyer’s Order No.</span><span class="val"></span></td>
+          <td><span class="lbl">Dated</span><span class="val"></span></td></tr>
+      <tr><td><span class="lbl">Dispatch Doc No.</span><span class="val"></span></td>
+          <td><span class="lbl">Delivery Note Date</span><span class="val"></span></td></tr>
+      <tr><td><span class="lbl">Dispatched through</span><span class="val"></span></td>
+          <td><span class="lbl">Destination</span><span class="val"></span></td></tr>
+      <tr><td colspan="2"><span class="lbl">Terms of Delivery</span><span class="val"></span></td></tr>
+    </table>
+  </td>
+</tr></tbody></table>
+
+<!-- ===== ITEMS (15 rows, each written out) ===== -->
+<table class="items">
+  <colgroup>
+    <col style="width:6%"><col style="width:38%"><col style="width:11%"><col style="width:12%">
+    <col style="width:6%"><col style="width:10%"><col style="width:17%">
+  </colgroup>
+  <thead>
+    <tr><th>Sl<br>No.</th><th>Description of Goods</th><th>Quantity</th><th>Rate</th>
+        <th>per</th><th>Disc. (₹)</th><th>Amount</th></tr>
+  </thead>
+  <tbody>
+    <!-- item 1 -->
+    <tr>
+      <td class="c">{{r1_sl}}</td>
+      <td class="b">{{r1_desc}}</td>
+      <td class="r b">{{r1_qty}}</td>
+      <td class="r">{{r1_rate}}</td>
+      <td class="c">{{r1_per}}</td>
+      <td class="r">{{r1_disc}}</td>
+      <td class="r b">{{r1_amount}}</td>
+    </tr>
+    <!-- item 2 -->
+    <tr>
+      <td class="c">{{r2_sl}}</td>
+      <td class="b">{{r2_desc}}</td>
+      <td class="r b">{{r2_qty}}</td>
+      <td class="r">{{r2_rate}}</td>
+      <td class="c">{{r2_per}}</td>
+      <td class="r">{{r2_disc}}</td>
+      <td class="r b">{{r2_amount}}</td>
+    </tr>
+    <!-- item 3 -->
+    <tr>
+      <td class="c">{{r3_sl}}</td>
+      <td class="b">{{r3_desc}}</td>
+      <td class="r b">{{r3_qty}}</td>
+      <td class="r">{{r3_rate}}</td>
+      <td class="c">{{r3_per}}</td>
+      <td class="r">{{r3_disc}}</td>
+      <td class="r b">{{r3_amount}}</td>
+    </tr>
+    <!-- item 4 -->
+    <tr>
+      <td class="c">{{r4_sl}}</td>
+      <td class="b">{{r4_desc}}</td>
+      <td class="r b">{{r4_qty}}</td>
+      <td class="r">{{r4_rate}}</td>
+      <td class="c">{{r4_per}}</td>
+      <td class="r">{{r4_disc}}</td>
+      <td class="r b">{{r4_amount}}</td>
+    </tr>
+    <!-- item 5 -->
+    <tr>
+      <td class="c">{{r5_sl}}</td>
+      <td class="b">{{r5_desc}}</td>
+      <td class="r b">{{r5_qty}}</td>
+      <td class="r">{{r5_rate}}</td>
+      <td class="c">{{r5_per}}</td>
+      <td class="r">{{r5_disc}}</td>
+      <td class="r b">{{r5_amount}}</td>
+    </tr>
+    <!-- item 6 -->
+    <tr>
+      <td class="c">{{r6_sl}}</td>
+      <td class="b">{{r6_desc}}</td>
+      <td class="r b">{{r6_qty}}</td>
+      <td class="r">{{r6_rate}}</td>
+      <td class="c">{{r6_per}}</td>
+      <td class="r">{{r6_disc}}</td>
+      <td class="r b">{{r6_amount}}</td>
+    </tr>
+    <!-- item 7 -->
+    <tr>
+      <td class="c">{{r7_sl}}</td>
+      <td class="b">{{r7_desc}}</td>
+      <td class="r b">{{r7_qty}}</td>
+      <td class="r">{{r7_rate}}</td>
+      <td class="c">{{r7_per}}</td>
+      <td class="r">{{r7_disc}}</td>
+      <td class="r b">{{r7_amount}}</td>
+    </tr>
+    <!-- item 8 -->
+    <tr>
+      <td class="c">{{r8_sl}}</td>
+      <td class="b">{{r8_desc}}</td>
+      <td class="r b">{{r8_qty}}</td>
+      <td class="r">{{r8_rate}}</td>
+      <td class="c">{{r8_per}}</td>
+      <td class="r">{{r8_disc}}</td>
+      <td class="r b">{{r8_amount}}</td>
+    </tr>
+    <!-- item 9 -->
+    <tr>
+      <td class="c">{{r9_sl}}</td>
+      <td class="b">{{r9_desc}}</td>
+      <td class="r b">{{r9_qty}}</td>
+      <td class="r">{{r9_rate}}</td>
+      <td class="c">{{r9_per}}</td>
+      <td class="r">{{r9_disc}}</td>
+      <td class="r b">{{r9_amount}}</td>
+    </tr>
+    <!-- item 10 -->
+    <tr>
+      <td class="c">{{r10_sl}}</td>
+      <td class="b">{{r10_desc}}</td>
+      <td class="r b">{{r10_qty}}</td>
+      <td class="r">{{r10_rate}}</td>
+      <td class="c">{{r10_per}}</td>
+      <td class="r">{{r10_disc}}</td>
+      <td class="r b">{{r10_amount}}</td>
+    </tr>
+    <!-- item 11 -->
+    <tr>
+      <td class="c">{{r11_sl}}</td>
+      <td class="b">{{r11_desc}}</td>
+      <td class="r b">{{r11_qty}}</td>
+      <td class="r">{{r11_rate}}</td>
+      <td class="c">{{r11_per}}</td>
+      <td class="r">{{r11_disc}}</td>
+      <td class="r b">{{r11_amount}}</td>
+    </tr>
+    <!-- item 12 -->
+    <tr>
+      <td class="c">{{r12_sl}}</td>
+      <td class="b">{{r12_desc}}</td>
+      <td class="r b">{{r12_qty}}</td>
+      <td class="r">{{r12_rate}}</td>
+      <td class="c">{{r12_per}}</td>
+      <td class="r">{{r12_disc}}</td>
+      <td class="r b">{{r12_amount}}</td>
+    </tr>
+    <!-- item 13 -->
+    <tr>
+      <td class="c">{{r13_sl}}</td>
+      <td class="b">{{r13_desc}}</td>
+      <td class="r b">{{r13_qty}}</td>
+      <td class="r">{{r13_rate}}</td>
+      <td class="c">{{r13_per}}</td>
+      <td class="r">{{r13_disc}}</td>
+      <td class="r b">{{r13_amount}}</td>
+    </tr>
+    <!-- item 14 -->
+    <tr>
+      <td class="c">{{r14_sl}}</td>
+      <td class="b">{{r14_desc}}</td>
+      <td class="r b">{{r14_qty}}</td>
+      <td class="r">{{r14_rate}}</td>
+      <td class="c">{{r14_per}}</td>
+      <td class="r">{{r14_disc}}</td>
+      <td class="r b">{{r14_amount}}</td>
+    </tr>
+    <!-- item 15 -->
+    <tr>
+      <td class="c">{{r15_sl}}</td>
+      <td class="b">{{r15_desc}}</td>
+      <td class="r b">{{r15_qty}}</td>
+      <td class="r">{{r15_rate}}</td>
+      <td class="c">{{r15_per}}</td>
+      <td class="r">{{r15_disc}}</td>
+      <td class="r b">{{r15_amount}}</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="2" class="r nl">Total</td>
+      <td class="r b">{{total_qty}}</td>
+      <td colspan="3"></td>
+      <td class="r b nr">₹ {{total}}</td>
+    </tr>
+    <tr>
+      <td colspan="5" class="nl"><span class="small">Amount Chargeable (in words)</span><br><span class="b">{{total_words}}</span></td>
+      <td colspan="2" class="r nr i small">E. &amp; O.E</td>
+    </tr>
+  </tfoot>
+</table>
+
+<!-- ===== FOOTER ===== -->
+<table class="foot"><tr>
+  <td class="decl"><span class="small">Declaration</span><br>
+    We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</td>
+  <td class="sig"><span class="b">for {{seller_name}}</span><div class="sign-space"></div>Authorised Signatory</td>
+</tr></table>
+
+<div class="computer">This is a Computer Generated Invoice</div>
+
+</div>
+</body>
+</html>
