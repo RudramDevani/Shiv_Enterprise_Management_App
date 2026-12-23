@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Invoice {{ invoice_no }} - {{ seller.name }}</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Helvetica, Arial, "Liberation Sans", sans-serif; font-size: 9pt; color: #000; margin: 0; }
+  h1.title { text-align: center; font-size: 11pt; margin: 0 0 3px 0; }
+
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  td, th { padding: 3px 4px; vertical-align: top; }
+  .b { font-weight: 700; }
+  .i { font-style: italic; }
+  .r { text-align: right; }
+  .c { text-align: center; }
+  .small { font-size: 8pt; }
+  .muted { color: #333; }
+
+  /* ---------- header box ---------- */
+  .head { border: 0.7px solid #000; }
+  .head > tbody > tr > td { padding: 0; }
+  .head .left { width: 50%; border-right: 0.7px solid #000; }
+  .seller { padding: 4px; border-bottom: 0.7px solid #000; font-size: 10pt; }
+  .buyer { padding: 4px; min-height: 40mm; }
+  .buyer .name { font-size: 10pt; font-weight: 700; margin-top: 2px; }
+  .buyer div, .seller { white-space: pre-line; }
+
+  .meta td { border-right: 0.7px solid #000; border-bottom: 0.7px solid #000; height: 12mm; }
+  .meta td:last-child { border-right: none; }
+  .meta tr:last-child td { border-bottom: none; }
+  .meta .lbl { font-size: 8pt; display: block; }
+  .meta .val { font-size: 10pt; font-weight: 700; display: block; margin-top: 1px; }
+
+  /* ---------- items ---------- */
+  .items { border-left: 0.7px solid #000; border-right: 0.7px solid #000; border-bottom: 0.7px solid #000; }
+  .items th { border: 0.7px solid #000; font-size: 8pt; font-weight: 400; text-align: center; vertical-align: middle; padding: 3px 2px; }
+  .items thead th { border-top: 1px solid #000; }
+  .items td { border-left: 0.7px solid #000; border-right: 0.7px solid #000; height: 6.2mm; }
+  .items tbody td:first-child { border-left: none; }
+  .items tbody td:last-child { border-right: none; }
+  .items tr.blank td { color: transparent; }
+  .items tfoot td { border: 0.7px solid #000; border-left: 0.7px solid #000; padding: 4px; }
+  .items tfoot td.noborder-left { border-left: none; }
+  .items tfoot td.noborder-right { border-right: none; }
+
+  /* ---------- footer ---------- */
+  .foot { border: 0.7px solid #000; border-top: none; }
+  .foot td { padding: 4px; }
+  .foot .sig { width: 50%; border-left: 0.7px solid #000; text-align: right; }
+  .foot .decl { width: 50%; font-size: 7.5pt; }
+  .sign-space { height: 16mm; }
+  .computer { text-align: center; font-size: 8.5pt; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<h1 class="title">{{ title or 'INVOICE' }}</h1>
+
+<!-- ============ HEADER: seller, buyer, invoice details ============ -->
+<table class="head">
+  <tbody>
+  <tr>
+    <td class="left">
+      <div class="seller">
+        <span class="b">{{ seller.name }}</span>
+        {% if seller.address %}<br>{{ seller.address }}{% endif %}
+        {% if seller.gstin %}<br>GSTIN: {{ seller.gstin }}{% endif %}
+        {% if seller.phone %}<br>Mob: {{ seller.phone }}{% endif %}
+      </div>
+      <div class="buyer">
+        <span class="small">Buyer (Bill to)</span>
+        <div class="name">{{ buyer.name }}</div>
+        {% if buyer.address %}<div>{{ buyer.address }}</div>{% endif %}
+        {% if buyer.gstin %}<div>GSTIN: {{ buyer.gstin }}</div>{% endif %}
+        {% if buyer.phone %}<div>Mob: {{ buyer.phone }}</div>{% endif %}
+      </div>
+    </td>
+    <td class="right">
+      <table class="meta">
+        <tr>
+          <td><span class="lbl">Invoice No.</span><span class="val">{{ invoice_no }}</span></td>
+          <td><span class="lbl">Dated</span><span class="val">{{ date }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="lbl">Delivery Note</span><span class="val">{{ extra.delivery_note }}</span></td>
+          <td><span class="lbl">Mode/Terms of Payment</span><span class="val">{{ extra.payment_terms }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="lbl">Reference No. &amp; Date.</span><span class="val">{{ extra.reference }}</span></td>
+          <td><span class="lbl">Other References</span><span class="val">{{ extra.other_reference }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="lbl">Buyer’s Order No.</span><span class="val">{{ extra.order_no }}</span></td>
+          <td><span class="lbl">Dated</span><span class="val">{{ extra.order_date }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="lbl">Dispatch Doc No.</span><span class="val">{{ extra.dispatch_doc }}</span></td>
+          <td><span class="lbl">Delivery Note Date</span><span class="val">{{ extra.delivery_note_date }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="lbl">Dispatched through</span><span class="val">{{ extra.dispatched_through }}</span></td>
+          <td><span class="lbl">Destination</span><span class="val">{{ extra.destination }}</span></td>
+        </tr>
+        <tr>
+          <td colspan="2"><span class="lbl">Terms of Delivery</span><span class="val">{{ extra.delivery_terms }}</span></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  </tbody>
+</table>
+
+<!-- ============ ITEMS TABLE ============ -->
+<table class="items">
+  <colgroup>
+    <col style="width:6%">    <!-- Sl No. -->
+    <col style="width:35%">   <!-- Description -->
+    <col style="width:11%">   <!-- Quantity -->
+    <col style="width:11%">   <!-- Rate -->
+    <col style="width:6%">    <!-- per -->
+    <col style="width:9%">    <!-- Disc -->
+    <col style="width:7%">    <!-- Tax % -->
+    <col style="width:15%">   <!-- Amount -->
+  </colgroup>
+  <thead>
+    <tr>
+      <th>Sl<br>No.</th>
+      <th>Description of Goods</th>
+      <th>Quantity</th>
+      <th>Rate</th>
+      <th>per</th>
+      <th>Disc. (₹)</th>
+      <th>Tax %</th>
+      <th>Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for it in items %}
+    <tr>
+      <td class="c">{{ loop.index }}</td>
+      <td class="b">{{ it.description }}</td>
+      <td class="r b">{{ it.qty_text }} {{ it.unit }}</td>
+      <td class="r">{{ it.rate | inr }}</td>
+      <td class="c">{{ it.unit }}</td>
+      <td class="r">{% if it.discount %}{{ it.discount | inr }}{% endif %}</td>
+      <td class="r">{% if it.tax_pct %}{{ it.tax_pct }}%{% endif %}</td>
+      <td class="r b">{{ it.amount | inr }}</td>
+    </tr>
+    {% endfor %}
+    {% for _ in range(blank_rows) %}
+    <tr class="blank"><td>.</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="2" class="r noborder-left">Total</td>
+      <td class="r b">{{ total_qty_text }}</td>
+      <td colspan="4"></td>
+      <td class="r b noborder-right">₹ {{ total | inr }}</td>
+    </tr>
+    <tr>
+      <td colspan="6" class="noborder-left">
+        <span class="small">Amount Chargeable (in words)</span><br>
+        <span class="b">{{ total_words }}</span>
+      </td>
+      <td colspan="2" class="r noborder-right i small">E. &amp; O.E</td>
+    </tr>
+  </tfoot>
+</table>
+
+<!-- ============ FOOTER: declaration & signature ============ -->
+<table class="foot">
+  <tr>
+    <td class="decl">
+      <span class="small">Declaration</span><br>
+      We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
+    </td>
+    <td class="sig">
+      <span class="b">for {{ seller.name }}</span>
+      <div class="sign-space"></div>
+      Authorised Signatory
+    </td>
+  </tr>
+</table>
+
+<div class="computer">This is a Computer Generated Invoice</div>
+
+</body>
+</html>
