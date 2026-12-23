@@ -2,8 +2,10 @@ import streamlit as st
 import pandas as pd
 from supabase import create_client, Client
 import datetime as dt
+import math
 
 PURCHASE_TABLE = "purchase"   # change to "purchases" if that is the exact name in Supabase
+PARTY_TABLE = 'parties'
 
 #database config
 
@@ -26,21 +28,16 @@ col1, col2 = st.columns(2)
 
 sales_list = sb.table('sales').select('*').execute().data
 purchase_list = sb.table(PURCHASE_TABLE).select('*').execute().data
+party_list = sb.table(PARTY_TABLE).select('*').execute().data
 
 total_receive = 0
 total_pay = 0
 
-for sales in sales_list:
-    if sales["return"] == False:
-        total_receive += (sales["amount"] - sales["amt_received_paid"])
-    elif sales["return"] == True:
-        total_pay += (sales["amount"] - sales["amt_received_paid"])
-
-for purchases in purchase_list:
-    if purchases["return"] == True:
-        total_receive += (purchases["amount"] - purchases["amt_paid_received"])
-    elif purchases["return"] == False:
-        total_pay += (purchases["amount"] - purchases["amt_paid_received"])
+for party in party_list:
+    if party['pay_receive'] == 'receive':
+        total_receive += abs(party['balance'])
+    elif party['pay_receive'] == 'pay':
+        total_pay += abs(party['balance'])
 
 
 col1.metric("Receivable", total_receive, delta="Remains to Receive", delta_color='green', delta_arrow="down", help="Amount not received, customers/parties owe the amount to you")
