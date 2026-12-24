@@ -1,46 +1,35 @@
-"""Opens the Streamlit app in a real browser so it counts as a visit.
-The visit also runs your page code, which queries Supabase and keeps it active too."""
-import os
-import re
-import sys
-import time
+name: Keep Streamlit awake
 
-from playwright.sync_api import sync_playwright
+on:
+  schedule:
+    - cron: "0 */6 * * *"    # every 6 hours
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
 
-URL = os.environ["APP_URL"]
-READY_TEXT = os.environ.get("READY_TEXT", "Shiv Enterprise")   # text that appears on your Home page
-WAIT_SECONDS = 180
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
 
-with sync_playwright() as p:
-    browser = p.chromium.launch()
-    page = browser.new_page()
-    page.goto(URL, timeout=120_000)
-    page.wait_for_timeout(8_000)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-    # Streamlit Cloud shows a "get this app back up" button when the app is asleep
-    wake = page.get_by_role("button", name=re.compile(r"back up", re.I))
-    if wake.count() > 0:
-        print("App was asleep - waking it up...")
-        wake.first.click()
-    else:
-        print("App looks awake.")
+      - name: Install browser
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
 
-    # wait until the real page content shows (the app may sit inside an iframe, so check every frame)
-    deadline = time.time() + WAIT_SECONDS
-    ready = False
-    while time.time() < deadline:
-        if any(f.get_by_text(READY_TEXT).count() > 0 for f in page.frames):
-            ready = True
-            break
-        page.wait_for_timeout(3_000)
+      - name: Visit the app
+        run: python .github/scripts/keep_awake.py
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
 
-    page.screenshot(path="screenshot.png", full_page=True)
-
-    if not ready:
-        print(f"FAILED: '{READY_TEXT}' did not appear within {WAIT_SECONDS} seconds.")
-        browser.close()
-        sys.exit(1)
-
-    page.wait_for_timeout(15_000)   # let the page finish its Supabase queries
-    print("App is awake and the page loaded.")
-    browser.close()
+      - name: Keep a screenshot if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: screenshot.png
+          if-no-files-found: ignore
