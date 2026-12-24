@@ -34,7 +34,6 @@ PAYMENT_OUT_TABLE = 'payment_out'
 EXPENSE = 'expences'
 
 PAID_COL = 'amt_paid_received'   # paid (normal) / received back (return) column
-STOCK_COL = 'stock'              # stock column in the items table
 
 PURCHASE_COLUMNS = ['id', 'bill_number', 'party_name', 'contact', 'item', 'unit', 'qty',
                     'price_per_unit', 'discount', 'tax', 'amount', PAID_COL, 'created_at', 'return']
@@ -57,12 +56,6 @@ def balance_effect(amount, settled, is_return) -> float:
     purchase return: -(amount - received)  -> we owe less (or they owe us)"""
     due = amount - settled
     return -due if is_return else due
-
-def stock_effect(qty, is_return) -> float:
-    """How one bill changes the item's stock. The ONLY place the stock sign rule lives.
-    normal purchase: +qty  -> stock goes up
-    purchase return: -qty  -> stock goes down"""
-    return -qty if is_return else qty
 
 def pay_receive_label(balance: float):
     balance = round(balance, 2)
@@ -94,16 +87,6 @@ def save_party_balance(party_name: str, new_balance: float):
         'pay_receive': pay_receive_label(new_balance),
     }).eq('party_name', party_name).execute()
 
-def get_item_stock(item_name: str):
-    """Fresh stock straight from the database (None if the item doesn't exist)."""
-    rows = sb.table(ITEM_TABLE).select(STOCK_COL).eq('item_name', item_name).execute().data
-    if not rows:
-        return None
-    return float(rows[0].get(STOCK_COL) or 0)
-
-def save_item_stock(item_name: str, new_stock: float):
-    sb.table(ITEM_TABLE).update({STOCK_COL: round(new_stock, 3)}).eq('item_name', item_name).execute()
-
 # ---------- load data ----------
 
 itemdata = sb.table(ITEM_TABLE).select('*').execute().data
@@ -112,12 +95,14 @@ itemnamelist = []
 itemunitlist = []
 itempricelist = []
 itemtaxlist = []
+itemstocklist = []
 
 for items in itemdata:
     itemnamelist.append(items['item_name'])
     itemunitlist.append(items['unit'])
     itempricelist.append(items['purchase_price'])
     itemtaxlist.append(items['Taxes'])
+    itemstocklist.append(items['stock'])
 
 partydata = sb.table(PARTY_TABLE).select('*').execute().data
 
@@ -148,26 +133,10 @@ def bill_dialog_body(is_return: bool):
     bill_number = st.text_input('Bill Number', key=f'{prefix}_bill')
     item = st.selectbox('Item', itemnamelist, key=f'{prefix}_item')
     itemindex = itemnamelist.index(item)
-    unit = itemunitlist[itemindex]
-
-    # stock in hand right now
-    current_stock = get_item_stock(item) or 0.0
-    st.write('Stock in hand: ', f'{current_stock:g} {unit}')
 
     qty = st.number_input('Quantity', min_value=0.0, key=f'{prefix}_qty')
+    unit = itemunitlist[itemindex]
     st.write('Unit: ', unit)
-
-    # a return can never be more than what is in stock
-    blocked = False
-    if is_return:
-        if current_stock <= 0:
-            st.error(f'No stock of {item}, so it cannot be returned.')
-            blocked = True
-        elif qty > current_stock:
-            st.error(f'Only {current_stock:g} {unit} in stock. You cannot return more than that.')
-            blocked = True
-    st.write('Stock after saving: ', f'{current_stock + stock_effect(qty, is_return):g} {unit}')
-
     price_per_unit = itempricelist[itemindex]
     st.write('Price per Unit', price_per_unit)
     discount = st.number_input('Discount', min_value=0.0, key=f'{prefix}_disc')
@@ -182,32 +151,28 @@ def bill_dialog_body(is_return: bool):
         min_value=0.0, key=f'{prefix}_amt',
     )
 
+    previous_stock = itemstocklist[itemindex]
+    if is_return == False:
+        new_stock = previous_stock + qty
+
+    else:
+        new_stock = previous_stock - qty
+
     # live preview of the new balance
     old_balance = get_party_balance(party_name)
     if old_balance is not None:
         new_balance = old_balance + balance_effect(amount, amt, is_return)
         st.info(f"Current: {describe_balance(old_balance)}\n\nAfter saving: {describe_balance(new_balance)}")
 
-    if st.button('Add Return' if is_return else 'Add Data', key=f'{prefix}_save', disabled=blocked):
+    if st.button('Add Return' if is_return else 'Add Data', key=f'{prefix}_save'):
         if qty <= 0:
             st.error('Quantity must be more than 0.')
             return
         if old_balance is None:
             st.error('Party not found.')
             return
-
-        # read the stock again right now, in case it changed while this window was open
-        stock_now = get_item_stock(item)
-        if stock_now is None:
-            st.error('Item not found.')
-            return
-        if is_return and qty > stock_now:
-            st.error(f'Only {stock_now:g} {unit} in stock now. The return was not saved.')
-            return
-
-        undo = []   # steps to reverse if a later step fails
         try:
-            res = sb.table(PURCHASE_TABLE).insert({
+            sb.table(PURCHASE_TABLE).insert({
                 'bill_number': bill_number,
                 'party_name': party_name,
                 'contact': contact,
@@ -221,21 +186,10 @@ def bill_dialog_body(is_return: bool):
                 PAID_COL: amt,
                 'return': is_return,
             }).execute()
-            new_id = res.data[0]['id'] if res.data else None
-            if new_id is not None:
-                undo.append(lambda: sb.table(PURCHASE_TABLE).delete().eq('id', new_id).execute())
-
             save_party_balance(party_name, old_balance + balance_effect(amount, amt, is_return))
-            undo.append(lambda: save_party_balance(party_name, old_balance))
-
-            save_item_stock(item, stock_now + stock_effect(qty, is_return))
+            sb.table(ITEM_TABLE).update({'stock': new_stock}).eq('item_name', item).execute()
         except APIError as e:
-            for step in reversed(undo):
-                try:
-                    step()
-                except Exception:
-                    pass
-            st.error(f'Could not save (error code {e.code}). Check the column names, including the stock column in items.')
+            st.error(f'Could not save (error code {e.code}). Check the column names.')
             return
         st.rerun()
 
@@ -272,51 +226,25 @@ def del_purchases():
         format_func=lambda i: labels[i],
     )
     row = next(r for r in rows if r['id'] == chosen_id)
-    is_return = bool(row.get('return'))
 
     settled = row.get(PAID_COL) or 0
-    effect = balance_effect(row['amount'], settled, is_return)
+    effect = balance_effect(row['amount'], settled, bool(row.get('return')))
     st.write(f"Party: **{row['party_name']}**")
-    st.write(f"Amount: ₹{row['amount']}  |  {'Received back' if is_return else 'Paid'}: ₹{settled}")
+    st.write(f"Amount: ₹{row['amount']}  |  {'Received back' if row.get('return') else 'Paid'}: ₹{settled}")
     st.caption(f"Deleting this changes the party balance by ₹{-effect:,.2f}.")
-
-    # deleting reverses the stock change of this entry
-    qty = row.get('qty') or 0
-    s_effect = stock_effect(qty, is_return)
-    stock_blocked = False
-    current_stock = get_item_stock(row['item'])
-    if current_stock is None:
-        st.warning(f"'{row['item']}' was not found in items, so its stock will not change.")
-    else:
-        after = current_stock - s_effect
-        st.caption(f"Stock of {row['item']}: {current_stock:g} → {after:g}")
-        if after < 0:
-            stock_blocked = True
-            st.error('This entry cannot be deleted: that stock has already been sold or returned, '
-                     'so the stock would go below 0.')
 
     confirm = st.checkbox('Yes, delete this entry permanently')
 
-    if st.button('Delete', disabled=(not confirm) or stock_blocked):
-        step = 'deleting the entry'
+    if st.button('Delete', disabled=not confirm):
         try:
             current = get_party_balance(row['party_name'])
-            stock_now = get_item_stock(row['item'])
-            if stock_now is not None and stock_now - s_effect < 0:
-                st.error('The stock changed in the meantime and this entry can no longer be deleted.')
-                return
-
             sb.table(PURCHASE_TABLE).delete().eq('id', row['id']).execute()
-
-            step = 'updating the party balance'
             if current is not None:
                 save_party_balance(row['party_name'], current - effect)
-
-            step = 'updating the stock'
-            if stock_now is not None:
-                save_item_stock(row['item'], stock_now - s_effect)
+            else:
+                st.warning('Entry deleted, but the party was not found, so no balance was changed.')
         except APIError as e:
-            st.error(f'Error while {step} (code {e.code}). Please check this party balance and the item stock.')
+            st.error(f'Could not delete (error code {e.code}).')
             return
         st.rerun()
 
@@ -392,13 +320,6 @@ with purchase_tab:
     with col2:
         if st.button('Delete Purchases'):
             del_purchases()
-
-    with st.expander('Current stock of all items'):
-        stock_rows = sb.table(ITEM_TABLE).select(f'item_name, unit, {STOCK_COL}').execute().data
-        if stock_rows:
-            st.dataframe(pd.DataFrame(stock_rows), hide_index=True)
-        else:
-            st.info('No items yet.')
 
     st.subheader('Recent Purchases')
 
