@@ -92,12 +92,14 @@ itemnamelist = []
 itemunitlist = []
 itempricelist = []
 itemtaxlist = []
+itemstocklist = []
 
 for items in itemdata:
     itemnamelist.append(items['item_name'])
     itemunitlist.append(items['unit'])
     itempricelist.append(items['sale_price'])
     itemtaxlist.append(items['Taxes'])
+    itemstocklist.append(items['stock'])
 
 partydata = sb.table(PARTY_TABLE).select('*').execute().data
 
@@ -153,6 +155,12 @@ def bill_dialog_body(is_return: bool):
         min_value=0.0, key=f'{prefix}_amt',
     )
 
+    old_stock = itemstocklist[itemindex]
+    if is_return == False:
+        new_stock = old_stock - qty
+    else:
+        new_stock = old_stock + qty
+
     # live preview of the new balance
     old_balance = get_party_balance(party_name)
     if old_balance is not None:
@@ -182,6 +190,7 @@ def bill_dialog_body(is_return: bool):
                 'return': is_return,
             }).execute()
             save_party_balance(party_name, old_balance + balance_effect(amount, amt, is_return))
+            sb.table(ITEM_TABLE).update({'stock': new_stock}).eq('item_name', item).execute()
         except APIError as e:
             st.error(f'Could not save (error code {e.code}). Check the column names.')
             return
