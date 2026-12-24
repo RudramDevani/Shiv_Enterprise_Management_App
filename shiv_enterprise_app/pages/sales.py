@@ -233,6 +233,16 @@ def del_sales(is_return: bool):
     )
     row = next(r for r in rows if r['id'] == chosen_id)
 
+    item_name = row.get('item')
+    item_index_value = itemnamelist.index(item_name)
+    old_stock_data = itemstocklist[item_index_value]
+    qty = row.get('qty')
+
+    if row.get('return') == False:
+        new_stock_data = old_stock_data + qty
+    else: 
+        new_stock_data = old_stock_data - qty
+
     settled = row.get(PAID_COL) or 0
     effect = balance_effect(row['amount'], settled, is_return)
     st.write(f"Party: **{row['party_name']}**")
@@ -249,6 +259,7 @@ def del_sales(is_return: bool):
                 save_party_balance(row['party_name'], current - effect)
             else:
                 st.warning('Entry deleted, but the party was not found, so no balance was changed.')
+            sb.table(ITEM_TABLE).update({'stock': new_stock_data}).eq('item_name', item_name).execute()
         except APIError as e:
             st.error(f'Could not delete (error code {e.code}).')
             return
