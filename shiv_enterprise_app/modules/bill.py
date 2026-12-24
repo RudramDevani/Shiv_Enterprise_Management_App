@@ -22,7 +22,8 @@ def generatebill(invoice_no, titlename, seller_name, seller_address, party_label
 
     total_qty = sum(qlist)
     total = sum(alist)
-    total_words = num2words.num2words(total)
+    words = num2words.num2words(total)
+    total_words = f"{str(words).title()} Only."
 
     billhtml = f"""<!DOCTYPE html>
 <html lang="en">
