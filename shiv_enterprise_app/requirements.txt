@@ -3,5 +3,3 @@ supabase>=2.20
 pandas
 weasyprint
 num2words
-re
-datetime
