@@ -178,9 +178,7 @@ def bill_dialog_body(is_return: bool):
                 'return': is_return,
             }).execute()
             save_party_balance(party_name, old_balance + balance_effect(amount, amt, is_return))
-        except APIError as e:
-            st.error(f'Could not save (error code {e.code}). Check the column names.')
-            return
+
         st.rerun()
 
 @st.dialog('Add Purchases')
