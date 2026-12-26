@@ -13,6 +13,34 @@ if "supabase" not in st.session_state:
 supabase = st.session_state.supabase
 
 
+def forgot_password():
+    with st.expander("Forgot password?"):
+        email = st.text_input("Your email", key="reset_email").strip()
+        if st.button("Send code"):
+            try:
+                supabase.auth.reset_password_for_email(email)
+                st.success("If this email is registered, a code has been sent.")
+            except Exception as e:
+                st.error(f"Could not send the code: {e}")
+
+        code = st.text_input("Code from email").strip()
+        new_password = st.text_input("New password", type="password")
+        if st.button("Change password"):
+            if len(new_password) < 8:
+                st.warning("Use at least 8 characters.")
+                return
+            try:
+                supabase.auth.verify_otp(
+                    {"email": email, "token": code, "type": "recovery"}
+                )
+                supabase.auth.update_user({"password": new_password})
+                st.success("Password changed. Log in with the new password.")
+            except Exception as e:
+                st.error(f"Could not change the password: {e}")
+            finally:
+                supabase.auth.sign_out()
+
+
 def login_page():
     _, middle, _ = st.columns([1, 1.2, 1])
     with middle:
@@ -27,6 +55,7 @@ def login_page():
         if submitted:
             if not email or not password:
                 st.warning("Enter your email and password.")
+                forgot_password()
                 return
             try:
                 supabase.auth.sign_in_with_password(
@@ -36,6 +65,8 @@ def login_page():
                 st.error(f"Login failed: {e}")
             else:
                 st.rerun()
+
+        forgot_password()
 
 
 # Not logged in: register only the login page, so other pages can't be opened
