@@ -141,7 +141,7 @@ def bill_dialog_body(is_return: bool):
     discount = st.number_input('Discount', min_value=0.0, key=f'{prefix}_disc')
 
     # tax comes from the item, no need to ask again
-    tax = itemtaxlist[itemindex]
+    tax = st.selectbox('Tax', [0, 'IGST@0.25%', 'GST@0.25%', 'IGST@3%', 'GST@3%', 'IGST@5%', 'GST@5%', 'IGST@12%', 'GST@12%', 'IGST@18%', 'GST@18%', 'IGST@28%', 'GST@28%', 'IGST@40%', 'GST@40%'])
     st.write('Tax', tax)
 
     taxable = qty * price_per_unit - discount          # amt
