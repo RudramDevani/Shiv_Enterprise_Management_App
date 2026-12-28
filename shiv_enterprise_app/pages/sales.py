@@ -498,4 +498,3 @@ with payment_in_tab:
         st.dataframe(pd.DataFrame(payments), hide_index=True)
     else:
         st.info('No payments yet.')
-        
