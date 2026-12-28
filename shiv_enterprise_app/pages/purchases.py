@@ -8,8 +8,10 @@ from modules.bill import generatebill
 
 # ---------- your business details ----------
 
-SELLER_NAME = 'JAY ARVINDBHAI DOBARIYA'
-SELLER_ADDRESS = 'Building No./Flat No .: 36 Saurashtra Darshan Kathodara, Behind Sukan Veli Appartment, Kamrej, Surat, Gujarat 394326'
+SELLER_NAME = 'Shiv Enterprise'
+SELLER_ADDRESS = 'Kathodara, Surat, Gujarat'
+SELLER_CONTACT = '+91 99984 01336 (JAY PATEL)\n +91 97266 25853(RONAK PATEL)'
+SELLER_MAIL = 'shiventerprise@gmail.com'
 
 # ---------- PDF engine (WeasyPrint) ----------
 
@@ -301,6 +303,8 @@ def bill_download_section(rows, is_return: bool, bill_no):
         [r['unit'] for r in rows],
         [r['discount'] for r in rows],
         [r['amount'] for r in rows],
+        SELLER_CONTACT,
+        SELLER_MAIL,
     )
 
     file_name = f"{'purchase_return' if is_return else 'purchase'}_{bill_no}"
