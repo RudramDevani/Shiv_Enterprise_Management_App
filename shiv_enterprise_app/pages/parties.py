@@ -30,6 +30,7 @@ def add_party():
     datatab1, datatab2 = st.tabs(["Party Info", "GST Info"])
 
     with datatab1:
+        selling_purchasing_info = st.selectbox("You are: ", ['Selling', 'Purchasing'])
         phoneno = st.text_input("Enter Contact Number")
         email = st.text_input("Enter the E-Mail ID")
         add = st.text_area("Enter the address")
@@ -49,6 +50,7 @@ def add_party():
             return
         try:
             sb.table(PARTY_TABLE).insert({
+                "selling_purchasing": selling_purchasing_info,
                 "party_name": partyname.strip(),
                 "phone_number": phoneno.strip(),
                 "email": email.strip(),
@@ -83,7 +85,7 @@ with col2:
     if st.button("Remove Party"):
         del_party()
 
-partydata = sb.table(PARTY_TABLE).select("party_name, phone_number, email, gst_number, gst_type, address, state, balance, pay_receive").execute().data
+partydata = sb.table(PARTY_TABLE).select("selling_purchasing, party_name, phone_number, email, gst_number, gst_type, address, state, balance, pay_receive").execute().data
 
 if partydata:
     st.dataframe(pd.DataFrame(partydata), hide_index=True)
