@@ -1,4 +1,4 @@
-def generatebill(invoice_no, titlename, seller_name, seller_address, party_label, party_name, party_address, party_gstin, party_phone, invoice_date, glist, qlist, rlist, ulist, dlist, alist):
+def generatebill(invoice_no, titlename, seller_name, seller_address, party_label, party_name, party_address, party_gstin, party_phone, invoice_date, glist, qlist, rlist, ulist, dlist, alist, seller_contact, seller_mail):
     import datetime
     import num2words
 
@@ -82,7 +82,9 @@ def generatebill(invoice_no, titlename, seller_name, seller_address, party_label
 <table class="head"><tbody><tr>
   <td class="left">
     <div class="seller"><span class="b">{seller_name}</span>
-{seller_address}</div>
+{seller_address}
+{seller_contact}
+{seller_mail}</div>
     <div class="buyer">
       <span class="small">{party_label}</span>
       <div class="name">{party_name}</div>
